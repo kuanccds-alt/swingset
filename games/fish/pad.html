@@ -1,11 +1,23 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Fishing controller</title>
 <link rel="stylesheet" href="../../shared/pad.css"><style>
-#reel{flex:1;min-height:200px;display:grid;place-items:center;touch-action:none}
-#reel svg{height:min(52vh,88vw);touch-action:none}
+#fight{flex:1;min-height:240px;display:flex;flex-direction:column;gap:12px}
+#fight[hidden]{display:none}
+.status{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;font-weight:700;font-size:18px}
+#load{height:14px;border-radius:7px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}
+#load:after{content:"";position:absolute;inset:0;background:#5fe08a;transform-origin:0 0;transform:scaleX(var(--k,0));transition:transform .2s}
+#load.ok:after{background:#ffc21a}#load.bad:after{background:#ff5a36}
+.arrows{flex:1;display:flex;gap:8px;align-items:stretch;min-height:0}
+.arrows button{width:19vw;max-width:96px;border-radius:12px;border:3px solid rgba(255,246,236,.4);background:none;color:inherit;font-size:30px;touch-action:none}
+#reel{flex:1;display:grid;place-items:center;touch-action:none;border-radius:12px;border:3px solid transparent}
+#reel svg{width:100%;max-height:48vh;touch-action:none}
+#fight[data-cue=left] #pl,#fight[data-cue=right] #pr{background:#ff5a36;border-color:#fff}
+#fight[data-cue=reel] #reel{border-color:#5fe08a}
+#fight.yes #pl,#fight.yes #pr{filter:none}#fight[data-cue=left].yes #pl,#fight[data-cue=right].yes #pr{background:#2f9e63}
+#text{font-size:17px}
 #stone{min-height:54px;border-radius:8px;background:var(--gold);color:var(--ink);font-size:17px}
 </style></head><body>
 <main><div id="title">Fly fishing</div><p id="text"></p><div class="row" id="aims" hidden><button data-a="-1">Aim left</button><button data-a="1">Aim right</button></div><button id="main"></button>
-<div id="reel" hidden><svg viewBox="-110 -110 220 220" aria-label="Reel: circle your finger"><circle r="104" fill="#d8b04a"/><circle r="92" fill="#1c0d0a"/><g id="spin"><g fill="#d8b04a"><rect x="-8" y="-90" width="16" height="180" rx="8"/><rect x="-90" y="-8" width="180" height="16" rx="8"/></g><circle cx="0" cy="-66" r="21" fill="#fff6ec"/></g><circle r="24" fill="#d8b04a"/></svg></div>
+<div id="fight" hidden><div class="status"><span id="left"></span><i id="load"></i></div><div class="arrows"><button id="pl">&#9664;</button><div id="reel"><svg viewBox="-110 -110 220 220" aria-label="Reel: hold or circle your finger"><circle r="104" fill="#d8b04a"/><circle r="92" fill="#1c0d0a"/><g id="spin"><g fill="#d8b04a"><rect x="-8" y="-90" width="16" height="180" rx="8"/><rect x="-90" y="-8" width="180" height="16" rx="8"/></g><circle cx="0" cy="-66" r="21" fill="#fff6ec"/></g><circle r="24" fill="#d8b04a"/></svg></div><button id="pr">&#9654;</button></div></div>
 <button id="stone" hidden></button><div id="card" hidden></div></main><div id="glow"></div>
 <script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>

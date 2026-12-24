@@ -202,7 +202,7 @@ export function bowlTip(r, f) {
 // Fly casting, made simple: swing the phone back, then forward. The harder the forward swing, the further the fly
 // goes; a short pause at the back adds a little more and lands it softly. A swing that drifts sideways lands sideways.
 export class CastSwing {
-  constructor(q) { this.arc = new Arc(q, { commit: 18, up: true }); this.phase = 'ready'; this.low = 0; this.high = 0; this.casts = 0; this.best = null; this.peak = 0; }
+  constructor(q) { this.arc = new Arc(q, { commit: 18, up: true }); this.phase = 'ready'; this.low = 0; this.high = 0; this.best = null; this.peak = 0; }
   add(q, t) {
     let s = this.arc.read(q, t);
     if (this.arc.t && this.phase === 'ready' && s.moved < 7) { this.arc.forget(); s = this.arc.read(q, t); }
@@ -218,16 +218,21 @@ export class CastSwing {
     }
     return null;
   }
+  // Where the rod is, 1:1 with the phone: a = degrees forward of upright (negative is behind), s = degrees to the right.
+  rod() {
+    const s = this.s; if (!s) return { a: 0, s: 0 };
+    if (this.arc.t) return { a: s.th + this.arc.th0, s: s.off + this.arc.off0 };
+    return { a: -Math.acos(clamp(s.c[1], -1, 1)) / D, s: 0 };       // the first movement is always the back swing
+  }
   // The cast as it stands right now: the finished stroke, or the one in progress when the button lifts.
   shot() {
     if (this.peak < 110) return null;
-    const power = clamp((this.peak - 110) / 520, 0, 1), pause = this.pause || 0;
+    const power = clamp((this.peak - 110) / 550, 0, 1), pause = this.pause || 0;
     const waited = clamp(1 - Math.abs(pause - 0.45) / 0.9, 0, 1), back = clamp((-this.low - 20) / 40, 0, 1);
-    this.casts++;
-    const dist = clamp(7 + power * 19 + waited * 2 + back + Math.min(2, this.casts - 1), 6, 30);
-    const dir = clamp((Math.abs(this.path) < 90 ? this.path : 0) * 0.5, -30, 30) * D;
-    const tip = power < 0.45 ? 'Flick forward harder to reach further.' : waited < 0.4 && pause < 0.45 ? 'Pause a moment at the back for extra distance.' : back < 0.5 ? 'Take it further back first.' : 'Lovely cast.';
-    this.best = { dist, dir, neat: clamp(0.55 + waited * 0.45, 0, 1), power, waited, back, tip };
+    const dist = clamp(10 + power * 42 + back * 6 + waited * 2, 10, 60);
+    const p = Math.abs(this.path) < 90 ? this.path : 0, dir = clamp(Math.sign(p) * Math.max(0, Math.abs(p) - 5) * 1.2, -35, 35) * D;
+    const tip = power < 0.45 ? 'Flick forward faster to reach further.' : back < 0.5 ? 'Take it further back first.' : waited < 0.4 && pause < 0.45 ? 'A short pause at the back adds a little more.' : 'Lovely cast.';
+    this.best = { dist, dir, neat: clamp(0.6 + waited * 0.4, 0, 1), power, waited, back, tip };
     return this.best;
   }
   finish() { return this.phase === 'forward' ? this.shot() || this.best : this.best; }
