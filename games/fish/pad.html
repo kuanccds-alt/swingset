@@ -5,7 +5,7 @@
 #reel svg{height:min(52vh,88vw);touch-action:none}
 #stone{min-height:54px;border-radius:8px;background:var(--gold);color:var(--ink);font-size:17px}
 </style></head><body>
-<main><div id="title">Fly fishing</div><p id="text"></p><button id="main"></button>
+<main><div id="title">Fly fishing</div><p id="text"></p><div class="row" id="aims" hidden><button data-a="-1">Aim left</button><button data-a="1">Aim right</button></div><button id="main"></button>
 <div id="reel" hidden><svg viewBox="-110 -110 220 220" aria-label="Reel: circle your finger"><circle r="104" fill="#d8b04a"/><circle r="92" fill="#1c0d0a"/><g id="spin"><g fill="#d8b04a"><rect x="-8" y="-90" width="16" height="180" rx="8"/><rect x="-90" y="-8" width="180" height="16" rx="8"/></g><circle cx="0" cy="-66" r="21" fill="#fff6ec"/></g><circle r="24" fill="#d8b04a"/></svg></div>
 <button id="stone" hidden></button><div id="card" hidden></div></main><div id="glow"></div>
 <script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>
