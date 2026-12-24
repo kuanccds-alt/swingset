@@ -1,0 +1,135 @@
+// The big screen: menu, seats, and the frame that a game runs in.
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const COL = window.SEAT_COLORS;
+  // Each tile is its playing surface seen from above.
+  const ART = {
+    golf: '<rect width="400" height="300" fill="#2f7d3b"/><path d="M-20 260C80 300 120 190 190 170S330 150 350 60" stroke="#5fb84f" stroke-width="92" fill="none" stroke-linecap="round"/><ellipse cx="322" cy="78" rx="62" ry="48" fill="#8fdc6a"/><path d="M215 85c-26-6-46 18-26 34s52 4 48-14-10-18-22-20z" fill="#f0dca0"/><path d="M400 190c-46-8-60 30-34 52s34 20 34 20z" fill="#3aa0d8"/><circle cx="318" cy="76" r="5" fill="#143d1b"/><path d="M318 76V22l34 13-34 13" fill="#ff5a36" stroke="#fff" stroke-width="3"/><circle cx="60" cy="238" r="6" fill="#fff"/>',
+    bowl: '<rect width="400" height="300" fill="#3a2a5e"/><path d="M120 300 168 0h64l48 300z" fill="#e2ab66"/><path d="M148 300 178 0M176 300 190 0M200 300V0M224 300 210 0M252 300 222 0" stroke="#c98d49" stroke-width="2"/><path d="M96 300 158 0h10l-48 300zM304 300 242 0h-10l48 300z" fill="#1d1433"/><g fill="#fff" stroke="#e23b3b" stroke-width="3" transform="translate(0 34)"><circle cx="200" cy="74" r="7"/><circle cx="190" cy="56" r="6.5"/><circle cx="210" cy="56" r="6.5"/><circle cx="181" cy="40" r="6"/><circle cx="200" cy="40" r="6"/><circle cx="219" cy="40" r="6"/><circle cx="174" cy="25" r="5.5"/><circle cx="191" cy="25" r="5.5"/><circle cx="209" cy="25" r="5.5"/><circle cx="226" cy="25" r="5.5"/></g><path d="M246 190C262 160 240 136 210 118" stroke="#fff" stroke-width="3" stroke-dasharray="7 7" fill="none"/><circle cx="244" cy="200" r="24" fill="#2f7bff"/><g fill="#0d2f73"><circle cx="238" cy="192" r="3"/><circle cx="247" cy="190" r="3"/><circle cx="244" cy="201" r="3.6"/></g>',
+    fish: '<rect width="820" height="300" fill="#1f8a86"/><path d="M0 0h820v52C640 92 520 24 380 52S120 84 0 46z" fill="#d9bd7d"/><path d="M0 0h820v30C640 66 520 4 380 30S120 60 0 24z" fill="#4d8a3f"/><path d="M0 300h820v-26c-150-34-300 14-450-6S120 252 0 276z" fill="#d9bd7d"/><g stroke="#7fd0c4" stroke-width="3" fill="none" stroke-linecap="round"><path d="M60 130q40-14 80 0M520 210q40-14 80 0M660 110q34-12 68 0M250 226q34-12 68 0"/></g><g fill="#0f5b5c"><path d="M470 140c30-24 74-20 96 0l22-15v32l-22-15c-22 20-66 22-96-2z"/><path d="M180 170c16-13 40-11 52 0l12-8v17l-12-8c-12 11-36 12-52-1z"/></g><path d="M790 292C690 120 560 30 420 122" stroke="#fff" stroke-width="3" fill="none"/><circle cx="420" cy="124" r="6" fill="#ff5a36"/><g fill="none" stroke="#fff" stroke-width="2.5" opacity=".8"><circle cx="420" cy="124" r="17"/><circle cx="420" cy="124" r="32" opacity=".5"/></g>',
+    flip: '<rect width="400" height="300" fill="#ffc21a"/><rect x="40" y="196" width="320" height="104" fill="#f4e6c8"/><rect x="40" y="196" width="320" height="10" fill="#d6bd8b"/><path d="M96 176C96 40 296 10 300 150" stroke="#2a100b" stroke-width="3" stroke-dasharray="8 8" fill="none"/><g id="b"><path d="M82 196v-52q0-12 8-18v-10h14v10q8 6 8 18v52z" fill="#bfe8ff" stroke="#2a100b" stroke-width="3"/><path d="M84 194v-26h26v26z" fill="#2f7bff"/><rect x="89" y="108" width="16" height="9" fill="#ff5a36"/></g><g transform="translate(198 62) rotate(150) translate(-97 -154)"><path d="M82 196v-52q0-12 8-18v-10h14v10q8 6 8 18v52z" fill="#bfe8ff" stroke="#2a100b" stroke-width="3"/><path d="M84 150h26v24H84z" fill="#2f7bff"/><rect x="89" y="108" width="16" height="9" fill="#ff5a36"/></g><g transform="translate(206)"><path d="M82 196v-52q0-12 8-18v-10h14v10q8 6 8 18v52z" fill="#bfe8ff" stroke="#2a100b" stroke-width="3"/><path d="M84 194v-26h26v26z" fill="#2f7bff"/><rect x="89" y="108" width="16" height="9" fill="#ff5a36"/></g>',
+    pool: '<rect width="400" height="300" fill="#4a2512"/><rect x="22" y="22" width="420" height="256" fill="#12804f"/><g fill="#0b0b0b"><circle cx="26" cy="26" r="15"/><circle cx="26" cy="274" r="15"/><circle cx="330" cy="20" r="14"/><circle cx="330" cy="280" r="14"/></g><g><circle cx="248" cy="150" r="13" fill="#f2c417"/><circle cx="271" cy="137" r="13" fill="#1d5fd1"/><circle cx="271" cy="163" r="13" fill="#d9342b"/><circle cx="294" cy="124" r="13" fill="#ee7a15"/><circle cx="294" cy="150" r="13" fill="#111"/><circle cx="294" cy="176" r="13" fill="#6b2fa0"/></g><circle cx="116" cy="112" r="13" fill="#fff"/><path d="M128 116 236 146" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/><path d="M-10 78 98 107" stroke="#e8c48a" stroke-width="8" stroke-linecap="round"/>',
+    pong: '<rect width="400" height="300" fill="#e2683c"/><rect x="60" y="40" width="280" height="200" fill="#1767a6" stroke="#fff" stroke-width="5"/><path d="M60 140h280" stroke="#fff" stroke-width="2"/><path d="M200 26v228" stroke="#fff" stroke-width="5"/><g transform="translate(134 92) rotate(-28)"><rect x="-6" y="24" width="12" height="34" rx="4" fill="#c9925a"/><circle r="28" fill="#ef4b43"/></g><g transform="translate(272 196) rotate(32)"><rect x="-6" y="24" width="12" height="34" rx="4" fill="#c9925a"/><circle r="28" fill="#ffc22e"/></g><circle cx="232" cy="118" r="9" fill="#fff"/><path d="M166 92q34-8 58 18" stroke="#fff" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" fill="none"/>',
+    race: '<rect width="400" height="300" fill="#c9d64a"/><path d="M-20 90C90 60 120 210 220 190S290 40 430 70" stroke="#fff" stroke-width="112" fill="none"/><path d="M-20 90C90 60 120 210 220 190S290 40 430 70" stroke="#e23b3b" stroke-width="112" stroke-dasharray="20 20" fill="none"/><path d="M-20 90C90 60 120 210 220 190S290 40 430 70" stroke="#3b3f4c" stroke-width="96" fill="none"/><path d="M-20 90C90 60 120 210 220 190S290 40 430 70" stroke="#fff" stroke-width="3" stroke-dasharray="22 18" fill="none"/><g transform="translate(158 158) rotate(38)"><rect x="-24" y="-13" width="48" height="26" rx="8" fill="#ff5a36"/><rect x="-6" y="-9" width="16" height="18" rx="5" fill="#2a100b"/></g><g transform="translate(300 96) rotate(-50)"><rect x="-24" y="-13" width="48" height="26" rx="8" fill="#2f7bff"/><rect x="-6" y="-9" width="16" height="18" rx="5" fill="#0d2f73"/></g>',
+  };
+  const VB = { fish: '0 0 820 300' };
+  const SHADE = '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".72"/></linearGradient></defs>';
+
+  const wins = [0, 0, 0, 0], lastPlayed = [0, 0, 0, 0];
+  let run = null, runs = 0, net = null, clock = 1;       // run: { game, n, slots, api, ready }
+
+  for (const g of window.GAMES) {
+    const b = el('button', 'tile'); b.dataset.id = g.id;
+    const art = document.createElement('div');
+    art.innerHTML = `<svg viewBox="${VB[g.id] || '0 0 400 300'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${ART[g.id]}<rect width="100%" height="100%" fill="url(#g)"/></svg>`;
+    const cap = el('span', 'cap'); cap.style.display = 'block';
+    cap.append(el('h2', '', g.name), el('p', '', g.blurb));
+    b.append(art.firstChild, cap, el('small', '', g.max === 4 ? '1–4 players' : g.id === 'pool' ? '2 players' : '1–2 players'));
+    b.onclick = () => launch(g.id);
+    $('games').append(b);
+  }
+
+  const online = () => (net ? net.seats.map((s, i) => (s && s.on ? i : -1)).filter((i) => i >= 0) : []);
+  function toast(t) { const n = $('toast'); n.textContent = t; n.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (n.hidden = true), 3200); }
+  function draw() {
+    $('lanes').replaceChildren(...[0, 1, 2, 3].map((i) => {
+      const s = net && net.seats[i], on = !!(s && s.on), row = el('div', 'lane' + (on ? ' on' : ''));
+      row.style.setProperty('--c', COL[i]);
+      row.append(el('span', 'num', i + 1), el('b', '', s ? s.name + (on ? '' : ' (away)') : 'Open lane'));
+      if (wins[i]) row.append(el('span', 'wins', wins[i] + (wins[i] === 1 ? ' win' : ' wins')));
+      row.append(el('span', 'dot')); return row;
+    }));
+    if (run) $('who').replaceChildren(...online().map((i) => {
+      const n = el('span', run.slots.includes(i) ? '' : 'out'), d = el('i'); d.style.setProperty('--c', COL[i]);
+      n.append(d, net.seats[i].name + (run.slots.includes(i) ? '' : ' (next up)')); return n;
+    }));
+  }
+  const lobbyMsg = () => ({ h: 'lobby', players: net.seats.map((s, i) => s && { name: s.name, on: s.on, wins: wins[i] }) });
+  function tell(i) {
+    if (!run) return net.send(i, lobbyMsg());
+    const slot = run.slots.indexOf(i);
+    net.send(i, slot < 0 ? { h: 'watch', id: run.game.id } : { h: 'game', id: run.game.id, n: run.n, slot });
+  }
+  const tellAll = () => online().forEach(tell);
+  function seatIn(i) {                                     // give a phone a place in the running game if one is free
+    if (!run || run.slots.includes(i)) return;
+    let k = run.slots.findIndex((s) => s < 0 || !net.seats[s] || !net.seats[s].on);
+    if (k < 0 && run.slots.length < run.game.max) k = run.slots.length;
+    if (k >= 0) { run.slots[k] = i; lastPlayed[i] = clock++; }
+  }
+  function launch(id) {
+    const game = window.GAMES.find((g) => g.id === id); if (!game) return;
+    // Two-seat games go to whoever has waited longest.
+    const who = online().sort((a, b) => lastPlayed[a] - lastPlayed[b] || a - b).slice(0, game.max).sort((a, b) => a - b);
+    run = { game, n: ++runs, slots: who, api: null, ready: new Set() };
+    who.forEach((i) => (lastPlayed[i] = clock)); clock++;
+    $('title').textContent = game.name; $('move').textContent = game.move;
+    $('lobby').hidden = $('toast').hidden = true; $('play').hidden = false;
+    $('frame').src = `games/${id}/index.html`;
+    $('frame').onload = () => $('frame').contentWindow.focus();
+    draw(); tellAll();
+  }
+  function menu() {
+    if (!run) return;
+    run = null; $('frame').src = 'about:blank'; $('play').hidden = true; $('lobby').hidden = false;
+    draw(); tellAll();
+  }
+  $('menu').onclick = menu;
+
+  // What a game sees. Slots are 0..max-1; the game never deals with phones or seats.
+  window.HUB = {
+    color: (slot) => COL[run ? run.slots[slot] ?? slot : slot],
+    name: (slot) => { const s = run && net && net.seats[run.slots[slot]]; return s ? s.name : 'Player ' + (slot + 1); },
+    lefty: (slot) => { const s = run && net && net.seats[run.slots[slot]]; return !!(s && s.lefty); },
+    attach(api) {
+      const mine = run; mine.api = api;
+      setTimeout(() => mine.ready.forEach((slot) => api.join(slot)));
+      return {
+        send: (slot, m) => { if (run === mine && mine.slots[slot] >= 0) net.send(mine.slots[slot], { g: m, n: mine.n }); },
+        win: (slots) => { if (run !== mine) return; slots.forEach((s) => { if (mine.slots[s] >= 0) wins[mine.slots[s]]++; }); draw(); },
+        menu,
+      };
+    },
+  };
+
+  net = window.SwingNet.host({
+    ready(code) {
+      const url = new URL(`play.html?r=${code}${window.SwingNet.test}`, location.href).href;
+      const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+      const img = el('img'); img.src = q.createDataURL(8, 0); img.alt = 'QR code to join room ' + code;
+      $('qr').replaceChildren(img);
+      $('code').textContent = $('code2').textContent = code;
+      $('url').textContent = location.host + location.pathname.replace(/\/(index\.html)?$/, '') + '/play.html'; $('url').href = url;
+    },
+    join(i) {
+      seatIn(i); draw(); tell(i);
+      if (!run) { online().forEach((k) => k !== i && tell(k)); toast(net.seats[i].name + ' is in'); }
+    },
+    leave(i) {
+      if (run) { const k = run.slots.indexOf(i); if (k >= 0 && run.ready.delete(k) && run.api) run.api.leave(k); }
+      draw(); if (!run) tellAll();
+    },
+    data(i, m) {
+      if (m.h === 'pick' && !run) return launch(m.id);
+      if (m.h === 'menu') return menu();
+      if (!run || m.n !== run.n) return;
+      const slot = run.slots.indexOf(i); if (slot < 0) return;
+      if (m.h === 'ready') { run.ready.add(slot); if (run.api) run.api.join(slot); }
+      else if (m.g && typeof m.g === 'object' && run.api && run.ready.has(slot)) run.api.data(slot, m.g);
+    },
+  });
+  setTimeout(() => { if ($('code').textContent[0] === '·') $('qr').textContent = 'No connection. Check the internet, then reload.'; }, 14000);
+
+  // Browsers only allow sound after a click on this screen.
+  const heard = () => { $('snd').hidden = true; };
+  addEventListener('pointerdown', heard); addEventListener('keydown', heard);
+  $('frame').addEventListener('load', () => { try { $('frame').contentWindow.addEventListener('pointerdown', heard); } catch (e) {} });
+
+  if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) $('small').hidden = false;
+  $('stay').onclick = () => ($('small').hidden = true);
+  $('go').onclick = () => { const c = $('in').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) location.href = 'play.html?r=' + c; else $('in').focus(); };
+  draw();
+  window.hubTest = { launch, menu, get run() { return run; }, net, wins };
+})();

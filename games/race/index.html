@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Tilt Turbo</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05060f;color:#fff;font-family:"Trebuchet MS",Verdana,sans-serif}
+  canvas#view{display:block;width:100vw;height:100vh}
+  .hud{position:fixed;pointer-events:none;text-shadow:0 2px 0 #0009,0 0 8px #0008}
+  .hud .pos{position:absolute;left:16px;bottom:8px;font-size:min(10vh,84px);font-weight:900;font-style:italic;color:#ffd23f}
+  .hud .lap{position:absolute;right:16px;bottom:16px;font-size:26px;font-weight:800}
+  .hud .who{position:absolute;left:16px;top:12px;font-size:20px;font-weight:900}
+  .hud .itembox{position:absolute;left:50%;transform:translateX(-50%);top:10px;width:min(13vh,108px);height:min(13vh,108px);border:5px solid #fff8;border-radius:22px;background:linear-gradient(#1c2250d9,#05060fd9);box-shadow:0 6px 18px #0008,inset 0 0 18px #ffffff2a}
+  .hud .itembox canvas{width:100%;height:100%}
+  .hud .itemname{position:absolute;left:0;right:0;top:calc(min(13vh,108px) + 24px);text-align:center;font-weight:900;font-size:17px}
+  .hud .flash{position:absolute;inset:0;background:#fff;opacity:0}
+  .hud .msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:min(8vh,64px);font-weight:900;font-style:italic}
+  .hud.small .pos{font-size:6vh}.hud.small .lap{font-size:18px}.hud.small .msg{font-size:5vh}.hud.small .itembox{width:9vh;height:9vh;border-width:3px}.hud.small .itemname{display:none}
+  #map{position:fixed;left:50%;top:10px;transform:translateX(-50%);width:min(22vh,200px);height:min(22vh,200px);background:#0007;border-radius:14px;pointer-events:none}
+  #lobby,#results{position:fixed;inset:0;display:flex;overflow:auto;background:linear-gradient(#10142bcc,#10142b88)}
+  .card{text-align:center;max-width:980px;padding:14px;margin:auto}
+  h1{margin:0;font-size:min(8vh,64px);font-style:italic;color:#ffd23f;text-shadow:0 5px 0 #e4572e}
+  .row{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+  #qr{background:#fff;padding:8px;border-radius:12px;width:170px;min-height:170px;color:#333;display:flex;align-items:center;justify-content:center}
+  #qr img{width:100%;image-rendering:pixelated}
+  .seats{display:grid;grid-template-columns:repeat(2,190px);gap:8px}
+  .seat{padding:10px;border-radius:12px;background:#ffffff18;border:3px dashed #fff6;font-size:15px}
+  .seat.on{border-style:solid;border-color:#5ee27a}
+  #tracks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+  button{font:inherit;font-weight:900;font-size:20px;border:0;border-radius:12px;padding:10px 26px;margin:4px;cursor:pointer;background:#ffd23f;color:#1b1b3a}
+  button.alt{background:#ffffff2a;color:#fff;font-size:14px;padding:9px 14px}
+  button.track{margin:0;padding:10px;color:#fff;text-shadow:0 1px 3px #000c;border:4px solid transparent;font-size:16px}
+  button.track span{display:block;font-size:11px;font-weight:600;margin-top:3px}
+  button.track.sel{border-color:#ffd23f;box-shadow:0 0 14px #ffd23f}
+  #link{font-size:13px;word-break:break-all;opacity:.9}
+  small{opacity:.75;line-height:1.5;display:block;margin-top:6px}
+  #phone{position:fixed;inset:0;z-index:9;display:flex;overflow:auto;background:#10142b}
+  #code{font:inherit;font-weight:900;font-size:32px;width:8em;text-align:center;letter-spacing:.2em;text-transform:uppercase;border-radius:12px;border:0;padding:8px;display:block;margin:8px auto}
+  table{margin:12px auto;border-collapse:collapse;font-size:20px}td{padding:4px 16px;text-align:left}tr.me{color:#ffd23f;font-weight:900}
+  [hidden]{display:none!important}
+  #qr,#link,#copy{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="hud" id="hud0" hidden><div class="flash"></div><div class="who"></div><div class="itembox" data-item=""><canvas width="120" height="120"></canvas></div><div class="itemname"></div><div class="msg"></div><div class="pos"></div><div class="lap"></div></div>
+<div class="hud" id="hud1" hidden><div class="flash"></div><div class="who"></div><div class="itembox" data-item=""><canvas width="120" height="120"></canvas></div><div class="itemname"></div><div class="msg"></div><div class="pos"></div><div class="lap"></div></div>
+<div class="hud" id="hud2" hidden><div class="flash"></div><div class="who"></div><div class="itembox" data-item=""><canvas width="120" height="120"></canvas></div><div class="itemname"></div><div class="msg"></div><div class="pos"></div><div class="lap"></div></div>
+<div class="hud" id="hud3" hidden><div class="flash"></div><div class="who"></div><div class="itembox" data-item=""><canvas width="120" height="120"></canvas></div><div class="itemname"></div><div class="msg"></div><div class="pos"></div><div class="lap"></div></div>
+<canvas id="map" width="240" height="240" hidden></canvas>
+
+<div id="lobby"><div class="card">
+  <h1>TILT TURBO</h1>
+  <div>Up to four players. Your phone is the steering wheel and your private map.</div>
+  <div class="row">
+    <div id="qr">Creating the phone link…</div>
+    <div class="seats"><div class="seat" id="seat0"></div><div class="seat" id="seat1"></div><div class="seat" id="seat2"></div><div class="seat" id="seat3"></div></div>
+  </div>
+  <div id="link"></div>
+  <button id="copy" class="alt" hidden>Copy phone link</button>
+  <div id="tracks"></div>
+  <button id="go">Start race</button>
+  <button id="mode" class="alt"></button>
+  <button id="laps" class="alt"></button>
+  <button id="players" class="alt"></button>
+  <button id="split" class="alt"></button>
+  <button id="quality" class="alt"></button>
+  <small>Grab a <b>mystery box</b> and fire your item with the ITEM button. Hold BRAKE to drop it behind. Hold DRIFT through corners for a mini-turbo: blue, then orange, then purple.<br>
+  Keyboard P1: WASD, Shift drift, Space item. P2: arrows, . drift, / item. Click once for sound. V split, M mute, Esc lobby.</small>
+</div></div>
+
+<div id="results" hidden><div class="card">
+  <h1 id="resultTitle">FINISH!</h1>
+  <table id="table"></table>
+  <button id="again">Race again</button> <button id="menu" class="alt">Back to lobby</button>
+</div></div>
+
+
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="icons.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

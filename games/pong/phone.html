@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Swing Pong bat</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:var(--c,#ef4b43);color:var(--ink);overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+main{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:18px;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));text-align:center}
+h1{font-size:2rem}
+#msg{font-size:1.25rem;font-weight:800;max-width:22ch}
+button{font-size:1.3rem;background:var(--ink);color:var(--line);width:100%;max-width:340px;padding:1.1em}
+button.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink);font-size:1rem;padding:.8em}
+.stack{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+body.hit main{background:#fff}
+#link{font-weight:800}
+</style>
+</head>
+<body>
+<main>
+  <div><h1 id="title">Your bat</h1><p id="link" role="status">Connecting…</p></div>
+  <p id="msg">Hold your phone upright like a bat, screen facing you, and hold it tight. Turn or lean it to move your bat.</p>
+  <div class="stack">
+    <button id="go">Turn on motion</button>
+    <button id="aim" hidden>Set aim and play</button>
+    <button id="again" hidden>Play again</button>
+    <button id="reaim" class="quiet" hidden>Reset aim</button>
+  </div>
+</main>
+<script src="../../shared/bridge-pad.js"></script>
+<script type="module" src="phone.js"></script>
+</body>
+</html>

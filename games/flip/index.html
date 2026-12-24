@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bottle flip</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+.tag{position:fixed;left:0;top:0;text-align:center;color:var(--ink);font-weight:700;font-size:20px;white-space:nowrap}
+.tag b{display:block;font:900 88px/.82 Big,sans-serif}.tag .s{min-height:1.4em}
+#clock{position:fixed;left:50%;top:14px;transform:translateX(-50%);font:900 84px/.9 Big,sans-serif;color:var(--ink)}
+#flash{color:var(--ink);text-shadow:none}
+#setup{background:linear-gradient(90deg,rgba(24,12,9,.9) 34%,rgba(24,12,9,0) 82%)}
+</style></head><body>
+<canvas id="c"></canvas><div id="clock" hidden></div><div id="tags"></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Bottle flip</h1><p id="msg">Hold the phone upright like a bottle and flick it over with your wrist. Everyone flips at once for sixty seconds. Each landing in a row is worth one more point, up to five. Want to toss it for real? Do it over a bed or sofa.</p>
+<button class="btn gold" id="go">Start flipping</button></div></div>
+<script type="module" src="game.js"></script></body></html>

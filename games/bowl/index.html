@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bowling</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+#sheet{position:fixed;left:50%;top:14px;transform:translateX(-50%);border-collapse:separate;border-spacing:3px 5px;font-weight:700}
+#sheet td{background:rgba(24,12,9,.82);text-align:center;min-width:54px;padding:2px 4px;border-radius:4px;line-height:1.15;font-size:17px;height:50px}
+#sheet td.n{text-align:left;padding:0 14px;min-width:130px;border-left:7px solid var(--c)}
+#sheet td.t{font:900 30px Big,sans-serif;min-width:66px}
+#sheet tr.on td{background:rgba(255,246,236,.95);color:var(--ink)}
+#sheet td.cur{outline:3px solid var(--gold)}
+#sheet small{display:block;font-size:15px;letter-spacing:.12em}
+#speed{position:fixed;right:18px;bottom:18px;font-weight:700;text-align:right}#speed b{display:block;font:900 58px/.9 Big,sans-serif}
+</style></head><body>
+<canvas id="c"></canvas><table id="sheet"></table><div id="speed" class="panel" hidden></div>
+<div id="form" class="panel" hidden></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Bowling</h1><p id="msg">Let your arm hang with the top of the phone towards the floor and its back facing the screen. Hold the button, swing back, swing through, and let go of the button as your hand passes your ankle. Turn your wrist as you let go to hook the ball. Keep hold of the phone.</p>
+<div><p><b>How long a game?</b></p><div class="opts" id="len"></div></div><div><p><b>How strict should it be?</b></p><div class="opts" id="strict"></div></div>
+<button class="btn gold" id="go">Bowl</button></div></div>
+<script type="module" src="game.js"></script></body></html>

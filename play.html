@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Swingset controller</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="ui.css">
+<style>
+body{overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.page{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;gap:18px;padding:max(26px,env(safe-area-inset-top)) 24px max(26px,env(safe-area-inset-bottom))}
+#start{justify-content:center}
+#start h1{font-size:23vw}
+label{font-weight:700;display:grid;gap:7px}
+input[type=text]{font:700 24px Barlow,sans-serif;width:100%;padding:13px;border:0;border-radius:8px;background:var(--line);color:var(--ink);-webkit-user-select:text;user-select:text}
+#code{font:900 40px Big,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+.big{background:var(--gold);color:var(--ink);padding:20px;border-radius:8px;font-size:21px}
+.row{display:flex;gap:10px}
+.row button{flex:1;padding:13px;border-radius:8px;border:3px solid var(--line)}
+.row button[aria-pressed=true]{background:var(--line);color:var(--ink)}
+#lob h1{font-size:15vw}
+#me{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+#me i{width:20px;height:20px;border-radius:50%;background:var(--c);border:3px solid var(--line)}
+#list{display:grid;border-top:3px solid var(--line)}
+#list button{display:flex;align-items:baseline;gap:12px;text-align:left;padding:13px 2px;border-bottom:3px solid var(--line)}
+#list .num{font-size:38px;flex:none}
+#list span:last-child{font-weight:500;font-size:14px;margin-left:auto;text-align:right;line-height:1.2}
+#net{font-size:14px;margin-top:auto}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;background:#111}
+#bar{flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(38px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;background:var(--track);font-weight:700;font-size:14px}
+#bar button{padding:8px 0;text-decoration:underline;font-size:14px}
+#frame{flex:1;border:0;width:100%}
+</style>
+</head>
+<body>
+<section class="page" id="start">
+  <h1>Swingset</h1>
+  <label>Your name<input type="text" id="name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+  <label id="codeRow" hidden>Room code from the big screen<input type="text" id="code" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+  <div class="row" role="group" aria-label="Which hand do you swing with?"><button id="right">Right-handed</button><button id="left">Left-handed</button></div>
+  <button class="big" id="join">Join and turn on motion</button>
+  <p id="note" role="alert">Keep a firm grip and check there is space around you. Never let go of the phone while swinging.</p>
+</section>
+<section class="page" id="lob" hidden>
+  <div id="me"><i></i><span></span></div>
+  <h1 id="head">Pick a game</h1>
+  <div id="list"></div>
+  <p id="net" role="status">Connecting…</p>
+</section>
+<section id="game" hidden>
+  <div id="bar"><span id="bname"></span><span id="bnet"></span><button id="menu">All games</button></div>
+  <iframe id="frame" title="Controller" allow="fullscreen; autoplay; accelerometer; gyroscope; vibrate"></iframe>
+</section>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/mqtt.min.js"></script>
+<script src="games.js"></script>
+<script src="net.js"></script>
+<script src="pad.js"></script>
+</body>
+</html>

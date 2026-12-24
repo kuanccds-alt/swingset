@@ -1,0 +1,11 @@
+// The catalogue. `max` is how many phones a game can use at once.
+window.GAMES = [
+  { id: 'golf', name: 'Golf', max: 4, blurb: 'Three holes. Tempo, plane and club face decide every shot.', move: 'Grip it like a club, swing through the ball', pad: 'pad.html' },
+  { id: 'bowl', name: 'Bowling', max: 4, blurb: 'Swing straight, let go at the bottom, roll your wrist to hook.', move: 'Hold the grip, swing, let go', pad: 'pad.html' },
+  { id: 'fish', name: 'Fly fishing', max: 4, blurb: 'Everyone fishes one river at once. Steal the big one.', move: 'Cast between 10 and 2, wait for the loop', pad: 'pad.html' },
+  { id: 'flip', name: 'Bottle flip', max: 4, blurb: 'Sixty seconds. Flip it, land it, build a streak.', move: 'Flip the phone', pad: 'pad.html' },
+  { id: 'pool', name: 'Pool', max: 2, blurb: '8-ball. Turn to aim, pull back to shoot.', move: 'Your phone is the cue', pad: 'phone.html' },
+  { id: 'pong', name: 'Ping pong', max: 2, blurb: 'Head to head, or against the computer.', move: 'Your phone is the bat', pad: 'phone.html' },
+  { id: 'race', name: 'Racing', max: 4, blurb: 'Four tracks, items and drifting, up to four karts.', move: 'Your phone is the wheel', pad: 'controller.html' },
+];
+window.SEAT_COLORS = ['#ff5a36', '#2f7bff', '#ffc21a', '#19b56b'];

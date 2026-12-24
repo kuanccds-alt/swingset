@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swingset: your phone is the gear</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b8412c'/%3E%3Cpath d='M6 26V6h20v20M11 6l3 14h4l3-14' fill='none' stroke='%23fff6ec' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="ui.css">
+<style>
+body{overflow:hidden}
+#lobby{height:100vh;display:grid;grid-template-columns:minmax(290px,27vw) 1fr;gap:2.4vw;padding:3.2vh 2.4vw;overflow:auto}
+/* the join panel sits on running lanes: one lane per player */
+#side{display:flex;flex-direction:column;min-height:0;gap:2vh}
+#side h1{font-size:min(6.7vw,15vh)}
+#side h1+p{font-size:clamp(15px,1.25vw,21px);max-width:28ch}
+#join{display:flex;gap:16px;align-items:center}
+#qr{width:min(11vw,21vh);min-width:120px;aspect-ratio:1;background:#fff;border-radius:8px;padding:7px;color:var(--ink);display:grid;place-items:center;font-weight:700;font-size:14px;text-align:center}
+#qr img{width:100%;height:100%;image-rendering:pixelated;display:block}
+#join .num{font-size:min(4.6vw,9vh);letter-spacing:.04em}
+#join a{color:inherit;font-size:14px}
+#lanes{flex:1;display:grid;grid-template-rows:repeat(4,1fr);border-top:3px solid var(--line);min-height:210px}
+.lane{border-bottom:3px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 6px;position:relative;opacity:.62;transition:opacity .25s}
+.lane.on{opacity:1}
+.lane .num{font-size:min(4vw,7.4vh);width:1em;text-align:center}
+.lane b{font-size:clamp(17px,1.5vw,25px)}
+.lane .dot{width:clamp(18px,1.7vw,28px);aspect-ratio:1;border-radius:50%;background:var(--c);border:3px solid var(--line);margin-left:auto;transform:scale(0);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.lane.on .dot{transform:none}
+.lane .wins{font-weight:700;color:var(--gold)}
+#games{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:1.1vw;min-height:460px}
+.tile{position:relative;border-radius:10px;overflow:hidden;text-align:left;padding:0;background:#333;isolation:isolate}
+.tile svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;transition:transform .5s cubic-bezier(.2,.8,.3,1)}
+.tile:hover svg,.tile:focus-visible svg{transform:scale(1.06)}
+.tile .cap{position:absolute;left:0;right:0;bottom:0;padding:1.1vw;color:#fff}
+.tile h2{font-size:clamp(28px,3.3vw,62px)}
+.tile p{font-size:clamp(13px,1vw,17px);margin-top:.5em;max-width:34ch;line-height:1.3}
+.tile small{position:absolute;right:1vw;top:.9vw;font-weight:700;font-size:clamp(12px,.9vw,15px);color:#fff}
+.tile[data-id=fish]{grid-column:span 2}
+.tile.dark,.tile.dark small,.tile.dark .cap{color:var(--ink)}
+#play{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+#bar{height:46px;flex:none;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--track);color:var(--line);font-weight:700}
+#bar button{padding:7px 14px;border-radius:6px;background:var(--line);color:var(--ink)}
+#bar .num{font-size:28px}
+#who{display:flex;gap:14px;margin-left:auto}
+#who span{display:flex;gap:6px;align-items:center}
+#who i{width:13px;height:13px;border-radius:50%;background:var(--c);border:2px solid var(--line)}
+#who .out{opacity:.55}
+#frame{flex:1;border:0;width:100%;background:#111}
+#toast{position:fixed;left:2.4vw;bottom:3.2vh;background:var(--line);color:var(--ink);font-weight:700;font-size:20px;padding:12px 24px;border-radius:8px;z-index:5}
+#small{position:fixed;inset:0;background:var(--track);z-index:9;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px}
+#small h1{font-size:23vw}
+#small input{font:900 44px Big,sans-serif;letter-spacing:.18em;text-transform:uppercase;width:100%;padding:10px 14px;border:0;border-radius:8px;color:var(--ink);background:var(--line)}
+#small button{background:var(--gold);color:var(--ink);padding:18px;border-radius:8px;font-size:20px}
+#small button.plain{background:none;color:var(--line);text-decoration:underline;padding:6px;font-size:16px}
+@media (max-width:900px){#lobby{grid-template-columns:1fr;height:auto;min-height:100vh}body{overflow:auto}#side h1{font-size:19vw}#games{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:190px}#lanes{min-height:240px}#qr{width:130px}#join .num{font-size:52px}.lane .num{font-size:36px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="lobby">
+  <section id="side">
+    <h1>Swingset</h1>
+    <p>Your phone is the club, the ball, the rod, the bat and the wheel.</p>
+    <div id="join"><div id="qr">Making your code…</div><div><p>Scan to join, or open<br><a id="url" href="play.html" target="_blank" rel="noopener"></a> and type</p><div class="num" id="code">·····</div></div></div>
+    <div id="lanes"></div>
+  </section>
+  <section id="games" aria-label="Games"></section>
+</main>
+<div id="play" hidden>
+  <div id="bar"><button id="menu">All games</button><span class="num" id="title"></span><span id="move"></span><button id="snd">Click for sound</button><div id="who"></div><span>Room <b id="code2"></b></span></div>
+  <iframe id="frame" title="Game" allow="fullscreen; autoplay; gamepad"></iframe>
+</div>
+<div id="toast" role="status" hidden></div>
+<div id="small" hidden>
+  <h1>Swingset</h1>
+  <p>Open this page on a laptop or TV to see the games. This phone is the controller. Type the room code from the big screen:</p>
+  <input id="in" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code">
+  <button id="go">Join with this phone</button>
+  <button id="stay" class="plain">Use this device as the big screen instead</button>
+</div>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/mqtt.min.js"></script>
+<script src="games.js"></script>
+<script src="net.js"></script>
+<script src="hub.js"></script>
+</body>
+</html>

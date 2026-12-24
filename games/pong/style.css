@@ -1,0 +1,11 @@
+@font-face{font-family:Dela;src:url(vendor/dela.woff2)}
+@font-face{font-family:Mplus;src:url(vendor/mplus-500.woff2);font-weight:500}
+@font-face{font-family:Mplus;src:url(vendor/mplus-800.woff2);font-weight:800}
+:root{--hall:#10213d;--table:#1767a6;--line:#f7f4ea;--p1:#ef4b43;--p2:#ffc22e;--ink:#10213d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--hall);color:var(--line);font:500 16px/1.45 Mplus,system-ui,sans-serif}
+button{font:800 1rem Mplus,system-ui,sans-serif;border:0;border-radius:999px;padding:.8em 1.5em;background:var(--line);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--p2);outline-offset:3px}
+button.quiet{background:rgba(16,33,61,.75);color:var(--line);box-shadow:inset 0 0 0 2px rgba(247,244,234,.55)}
+h1,h2,.big{font-family:Dela,Mplus,sans-serif;font-weight:400;line-height:1.1}
+[hidden]{display:none!important}

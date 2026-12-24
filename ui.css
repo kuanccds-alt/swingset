@@ -1,0 +1,11 @@
+@font-face{font-family:Big;src:url(vendor/big.woff2);font-weight:900}
+@font-face{font-family:Barlow;src:url(vendor/barlow-500.woff2);font-weight:500}
+@font-face{font-family:Barlow;src:url(vendor/barlow-700.woff2);font-weight:700}
+:root{--track:#b8412c;--track2:#a33623;--line:#fff6ec;--ink:#2a100b;--gold:#ffc21a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--track);color:var(--line);font:500 17px/1.4 Barlow,system-ui,sans-serif}
+h1,h2,.num{font-family:Big,Impact,sans-serif;font-weight:900;line-height:.86;text-transform:uppercase;letter-spacing:-.01em}
+button{font:700 1rem Barlow,system-ui,sans-serif;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}

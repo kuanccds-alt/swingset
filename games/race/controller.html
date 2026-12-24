@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Tilt Turbo controller</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+  *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#10142b;color:#fff;font-family:"Trebuchet MS",Verdana,sans-serif;touch-action:none}
+  /* #screen is always landscape: if the browser stays upright, it is turned by script */
+  #screen{position:fixed;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}
+  #join{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;gap:10px;z-index:5;background:#10142b}
+  h1{margin:0;font-style:italic;color:#ffd23f}
+  button{font:inherit;font-weight:900;border:0;border-radius:14px;color:#1b1b3a;background:#ffd23f;font-size:19px;padding:12px 18px;touch-action:none}
+  #pad{position:absolute;inset:0;display:grid;gap:8px;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left));grid-template-columns:1fr 1.25fr 1fr;grid-template-rows:auto minmax(0,1fr)}
+  #top{grid-column:1/4;display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:800;font-size:14px}
+  #top button,#top select{font:inherit;font-weight:800;font-size:12px;padding:6px 8px;border-radius:9px;border:0;background:#2b3050;color:#fff;margin-left:4px}
+  #top button#start{background:#ffd23f;color:#1b1b3a}
+  .col{display:flex;flex-direction:column;gap:8px;min-height:0}
+  #drift{flex:1.3;background:#4cc9f0}#brake{flex:1;background:#ff6b6b}#gas{flex:1.5;background:#5ee27a}
+  #item{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#6a5a8c;color:#fff;border:4px solid #0000;padding:4px}
+  #item canvas{height:100%;max-height:90px;aspect-ratio:1;min-height:0}
+  #item.ready{background:#20264f;border-color:#ffd23f;box-shadow:0 0 16px #ffd23f}
+  #mid{display:flex;flex-direction:column;gap:5px;min-height:0;align-items:stretch}
+  #mapWrap{flex:1;min-height:0;position:relative;border-radius:14px;overflow:hidden;background:#1a2040}
+  #map{position:absolute;inset:0;width:100%;height:100%}
+  #info{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px}
+  #pos{font-size:26px;font-weight:900;font-style:italic;color:#ffd23f}
+    #level{height:10px;border-radius:5px;background:#2b3050;position:relative}
+  #level i{position:absolute;top:-2px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#ffd23f}
+  #level:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#fff6}
+  .down{filter:brightness(.6);transform:scale(.96)}
+  #flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:4;border:14px solid #fff}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="screen">
+  <div id="join">
+    <h1>TILT TURBO</h1>
+    <div>Hold your phone <b>sideways and level</b>, like a game controller.<br>Lower one side to steer that way.</div>
+    <button id="enable">Join and enable tilt</button>
+    <div id="joinNote"></div>
+  </div>
+  <div id="pad">
+    <div id="top">
+      <span id="who">Connecting…</span>
+      <span>
+        <select id="char" hidden></select><button id="start" hidden>Start race</button><button id="auto"></button><button id="sens"></button><button id="assist"></button><button id="flip">Reverse L/R</button><button id="zero">Set level</button>
+      </span>
+    </div>
+    <div class="col">
+      <button id="drift">DRIFT / TRICK</button>
+      <button id="brake">BRAKE</button>
+    </div>
+    <div id="mid">
+      <div id="mapWrap"><canvas id="map"></canvas></div>
+      <div id="info"><span id="pos"></span><span id="lap"></span></div>
+      <div id="level"><i></i></div>
+      <div id="slideWrap" hidden>No tilt sensor. Slide to steer: <input id="slide" type="range" min="-100" max="100" value="0"></div>
+    </div>
+    <div class="col">
+      <button id="item"><canvas width="120" height="120"></canvas><span id="itemName">ITEM</span></button>
+      <button id="gas">GAS</button>
+    </div>
+  </div>
+  <div id="flash"></div>
+</div>
+<script src="../../shared/bridge-pad.js"></script>
+<script src="net.js"></script>
+<script src="icons.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('tt-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('tt-' + k, JSON.stringify(v)); } catch (e) {} },
+};
+let id = store.get('id', null);
+if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('id', id); }
+
+const isApple = !!(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function');
+const SENS = [['Steering: calm', 75], ['Steering: normal', 60], ['Steering: sharp', 45]];
+let sens = store.get('sens', 1), flip = store.get('rev', 1), auto = store.get('auto', false), assist = store.get('assist', true), zero = store.get('zero', 0);
+// iPhones came out mirrored on a real device, so they start reversed; the button swaps it either way
+// (asked of the browser's name: newer desktop and Android browsers also have requestPermission)
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const way = iOS ? -1 : 1;
+const held = { drift: false, brake: false, gas: false };
+let steer = 0, roll = null, g = null, side = 0, presses = 0, flicks = 0, lastFlick = 0;
+let link = null, state = 'lobby', full = false, joined = false, track = null, last = null;
+
+// ---- keep the layout sideways even if rotation is locked ----
+function fit() {
+  const s = $('screen').style, w = window.innerWidth, h = window.innerHeight;
+  if (h > w) { s.width = h + 'px'; s.height = w + 'px'; s.transform = 'translateX(' + w + 'px) rotate(90deg)'; }
+  else { s.width = w + 'px'; s.height = h + 'px'; s.transform = 'none'; }
+}
+window.addEventListener('resize', fit); fit();
+
+// ---- steering: how far the long edge of the phone is from level with the ground ----
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x === null) return;
+  g = g || { x: a.x, y: a.y, z: a.z };
+  for (const k of ['x', 'y', 'z']) g[k] += (a[k] - g[k]) * 0.35;   // ignore hand shake
+  const sign = isApple ? -1 : 1, m = Math.hypot(g.x, g.y, g.z) || 9.8;
+  const ux = g.x * sign, uy = g.y * sign;
+  // which way round is it held? +1 = top of the phone to the left
+  if (Math.abs(ux) > 2.5) side = Math.sign(ux);
+  const s = side || ((screen.orientation && screen.orientation.angle === 270) ? -1 : 1);
+  roll = Math.asin(Math.max(-1, Math.min(1, s * uy / m))) * 180 / Math.PI;
+  const d = roll - zero, full = SENS[sens][1];
+  const x = Math.min(1, Math.max(0, Math.abs(d) - 4) / (full - 4));
+  steer = Math.sign(d) * (0.4 * x + 0.6 * x * x) * way * flip;          // almost direct, a touch gentle at centre
+  $('slideWrap').hidden = true;
+  // flick the phone up for a trick
+  const l = e.acceleration, now = Date.now();
+  if (l && l.x !== null && Math.hypot(l.x, l.y, l.z) > 13 && now - lastFlick > 600) { lastFlick = now; flicks++; sendInput(); }
+}
+
+async function enable() {
+  try {
+    if (isApple && await DeviceMotionEvent.requestPermission() !== 'granted') {
+      $('joinNote').textContent = 'Motion access was refused. Close this tab, open the link again and tap Allow.';
+      return;
+    }
+  } catch (e) { $('joinNote').textContent = 'Could not ask for motion access: ' + e.message; return; }
+  window.addEventListener('devicemotion', onMotion);
+  $('join').hidden = true; joined = true;
+  setTimeout(() => { if (roll === null) $('slideWrap').hidden = false; }, 1500);
+  sound(); buzz(60, 'bump');
+  connect();
+  // Android can lock the page sideways; iPhones ignore this and the script rotation covers them
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {}
+  try { await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+$('enable').onclick = enable;
+$('slide').oninput = (e) => { steer = e.target.value / 100; };
+$('slide').onchange = (e) => { e.target.value = 0; steer = 0; };
+
+// ---- feedback: real vibration where the browser has it, otherwise flash + thump ----
+let ac = null;
+function sound() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
+function buzz(pattern, kind) {
+  if (navigator.vibrate) { navigator.vibrate(pattern); return; }
+  const colors = { crash: '#ff3b30', boost: '#ffb000', ready: '#5ef2ff', bump: '#ffffff' };
+  const f = $('flash'), strong = kind !== 'bump';
+  f.style.borderColor = colors[kind] || colors.bump; f.style.opacity = strong ? 1 : 0.5;
+  setTimeout(() => { f.style.opacity = 0; }, strong ? 220 : 90);
+  if (!ac || !strong) return;
+  const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime;
+  o.type = 'square'; o.frequency.setValueAtTime(kind === 'ready' ? 520 : kind === 'boost' ? 180 : 70, t);
+  o.frequency.exponentialRampToValueAtTime(kind === 'boost' ? 420 : kind === 'ready' ? 1040 : 40, t + 0.2);
+  v.gain.setValueAtTime(0.25, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+  o.connect(v).connect(ac.destination); o.start(t); o.stop(t + 0.23);
+}
+
+// ---- network ----
+function send(o) { if (link) link.send(o); }
+function sendInput() {
+  send({ t: 'input', s: Math.round(steer * 100) / 100, g: held.gas || (auto && !held.brake), b: held.brake, d: held.drift, a: assist, n: presses, f: flicks });
+}
+function connect() {
+  const code = (params.get('r') || '').toUpperCase();
+  if (!code) { location.href = './'; return; }
+  link = TTNet.pad({
+    code, id,
+    onLost: (why) => {
+      if (full) return;
+      $('who').textContent = why === 'nocode' ? 'Room ' + code + ' is not open. Check the big screen.' : why === 'lost' ? 'Reconnecting…' : 'Still trying to connect…';
+    },
+    onMessage: (m) => {
+    if (m.t === 'welcome') $('who').textContent = 'Player ' + (m.p + 1) + (link.kind === 'relay' ? ' · relay' : '');
+    if (m.t === 'full') { full = true; $('who').textContent = 'All four seats are taken'; }
+    if (m.t === 'state') {
+      state = m.state;
+      if (m.chars) { $('char').textContent = ''; m.chars.forEach((n, i) => $('char').add(new Option(n, i))); $('char').value = m.char; }
+      $('start').textContent = m.next || 'Start race';
+      menu();
+    }
+    if (m.t === 'track') { track = m; last = null; }
+    if (m.t === 'hud') {
+      state = m.state; last = m; menu();
+      $('pos').textContent = m.pos; $('lap').textContent = !auto && !held.gas && m.state === 'race' ? 'Hold GAS to drive' : m.lap;
+      showItem(m);
+      $('drift').textContent = m.air ? 'TRICK!' : 'DRIFT / TRICK';
+      drawMap();
+    }
+    if (m.t === 'buzz') buzz(m.p, m.kind);
+    },
+  });
+}
+let shownItem = null;
+function showItem(m) {
+  const key = m.item + ':' + m.count + ':' + m.ready;
+  if (key === shownItem) return;
+  shownItem = key;
+  TTItems.draw($('item').firstElementChild.getContext('2d'), m.item, 120);
+  $('itemName').textContent = m.item && m.ready ? TTItems.ITEMS[m.item].name + (m.count > 1 ? ' ×' + m.count : '') : m.item ? '…' : 'ITEM';
+  $('item').classList.toggle('ready', !!m.ready);
+}
+function menu() {
+  const inMenu = state !== 'race';
+  $('char').hidden = !inMenu || !$('char').length; $('start').hidden = !inMenu;
+  $('zero').hidden = $('assist').hidden = !inMenu && window.innerWidth + window.innerHeight < 1100;
+}
+
+// ---- your private map: turns with you, shows what is around you ----
+function drawMap() {
+  const c = $('map'), w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!track || !last || !last.o || !w) return;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const x = c.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  const [mx, mz, head] = last.me, sc = Math.min(w, h) / 150, cos = Math.cos(head), sin = Math.sin(head);
+  const P = (px, pz) => { const dx = px - mx, dz = pz - mz; return [w / 2 + (-dx * cos + dz * sin) * sc, h * 0.68 - (dx * sin + dz * cos) * sc]; };
+  const path = () => { x.beginPath(); track.pts.forEach((p) => x.lineTo(...P(p[0], p[1]))); x.closePath(); };
+  x.lineJoin = 'round'; path(); x.strokeStyle = '#8b93b8'; x.lineWidth = 24 * sc; x.stroke(); path(); x.strokeStyle = '#3a4064'; x.lineWidth = 21 * sc; x.stroke();
+  (track.br || []).forEach((line) => { const trace = () => { x.beginPath(); line.forEach((p) => x.lineTo(...P(p[0], p[1]))); }; trace(); x.strokeStyle = '#ffd23f'; x.lineWidth = 17 * sc; x.stroke(); trace(); x.strokeStyle = '#3a4064'; x.lineWidth = 14 * sc; x.stroke(); });
+  const dot = (p, r, color) => { x.fillStyle = color; x.beginPath(); x.arc(...P(p[0], p[1]), r, 0, 7); x.fill(); };
+  track.pads.forEach((p) => dot(p, 3.5 * sc, '#ff7b00'));
+  track.ramps.forEach((p) => dot(p, 4.5 * sc, '#ffd23f'));
+  (last.gm || []).forEach((p) => dot(p, Math.max(2, 1.6 * sc), '#5ef2ff'));
+  (last.tr || []).forEach((p) => dot(p, Math.max(2, 1.4 * sc), p[2]));
+  (last.hz || []).forEach((p) => dot(p, Math.max(4, 3 * sc), '#ff2d2d'));
+  last.o.forEach((p) => { if (p[0] !== mx || p[1] !== mz) dot(p, p[3] >= 0 ? 6 : 4, p[2]); });
+  if (last.crown) { x.font = '18px sans-serif'; x.textAlign = 'center'; const [a, b] = P(last.crown[0], last.crown[1]); x.fillText('👑', Math.max(10, Math.min(w - 10, a)), Math.max(18, Math.min(h - 4, b))); }
+  x.fillStyle = '#fff'; x.beginPath(); x.moveTo(w / 2, h * 0.68 - 10); x.lineTo(w / 2 + 7, h * 0.68 + 7); x.lineTo(w / 2 - 7, h * 0.68 + 7); x.fill();
+}
+
+setInterval(() => {
+  if (!joined) return;
+  if (!document.hidden) sendInput();
+  $('level').firstElementChild.style.left = (50 + steer * way * flip * 48) + '%';
+}, 25);
+
+function hold(name, onDown) {
+  const el = $(name);
+  const set = (v) => { if (name in held) held[name] = v; el.classList.toggle('down', v); sendInput(); };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); sound(); el.setPointerCapture(e.pointerId); if (onDown) onDown(); set(true); if (navigator.vibrate) navigator.vibrate(12); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => set(false));
+}
+hold('drift'); hold('brake'); hold('gas');
+hold('item', () => presses++);
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && joined) try { await navigator.wakeLock.request('screen'); } catch (e) {} });
+
+function labels() {
+  $('auto').textContent = 'Auto gas: ' + (auto ? 'on' : 'off');
+  $('sens').textContent = SENS[sens][0];
+  $('assist').textContent = 'Assist: ' + (assist ? 'on' : 'off');
+}
+$('auto').onclick = () => { auto = !auto; store.set('auto', auto); labels(); };
+$('sens').onclick = () => { sens = (sens + 1) % SENS.length; store.set('sens', sens); labels(); };
+$('assist').onclick = () => { assist = !assist; store.set('assist', assist); labels(); };
+$('flip').onclick = () => { flip = -flip; store.set('rev', flip); };
+$('zero').onclick = () => { if (roll !== null) { zero = Math.abs(roll) < 25 ? roll : 0; store.set('zero', zero); } };
+$('start').onclick = () => send({ t: 'start' });
+$('char').onchange = (e) => send({ t: 'char', c: Number(e.target.value) });
+labels(); menu();
+if (SHELL.motion) enable();
+</script>
+</body>
+</html>

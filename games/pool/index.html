@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Pool</title><link rel="stylesheet" href="style.css"><style>#join,#qr{display:none!important}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body class="table-page">
+  <canvas id="table"></canvas>
+  <div class="bar">
+    <div class="player" id="p1"><h2>Player 1</h2><small></small><div class="dots"></div></div>
+    <div id="status">Connecting…</div>
+    <div class="player" id="p2"><h2>Player 2</h2><small></small><div class="dots"></div></div>
+  </div>
+  <div id="tools">
+    <button data-view="auto" class="primary">Auto camera</button>
+    <button data-view="top">Top view</button>
+    <button data-view="free">Free (drag)</button>
+    <button id="qr">QR codes</button>
+    <button id="newgame">New game</button>
+  </div>
+  <div id="join"><p id="joinnote">Getting the QR codes ready.</p><div id="codes"></div><button id="closejoin">Hide</button></div>
+  <script type="module" src="table.js"></script>
+</body>
+</html>

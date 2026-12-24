@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Fishing controller</title>
+<link rel="stylesheet" href="../../shared/pad.css"><style>
+#reel{flex:1;min-height:200px;display:grid;place-items:center;touch-action:none}
+#reel svg{height:min(52vh,88vw);touch-action:none}
+#stone{min-height:54px;border-radius:8px;background:var(--gold);color:var(--ink);font-size:17px}
+</style></head><body>
+<main><div id="title">Fly fishing</div><p id="text"></p><button id="main"></button>
+<div id="reel" hidden><svg viewBox="-110 -110 220 220" aria-label="Reel: circle your finger"><circle r="104" fill="#d8b04a"/><circle r="92" fill="#1c0d0a"/><g id="spin"><g fill="#d8b04a"><rect x="-8" y="-90" width="16" height="180" rx="8"/><rect x="-90" y="-8" width="180" height="16" rx="8"/></g><circle cx="0" cy="-66" r="21" fill="#fff6ec"/></g><circle r="24" fill="#d8b04a"/></svg></div>
+<button id="stone" hidden></button><div id="card" hidden></div></main><div id="glow"></div>
+<script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>

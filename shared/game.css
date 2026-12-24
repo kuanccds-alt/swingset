@@ -1,0 +1,28 @@
+@import url(../ui.css);
+html,body{overflow:hidden;background:#10181c}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{background:rgba(24,12,9,.8);color:var(--line);border-radius:8px;padding:12px 16px}
+#form{position:fixed;left:18px;bottom:18px;width:min(410px,34vw);border-left:8px solid var(--c)}
+#form h3{font:900 30px/1 Big,sans-serif;text-transform:uppercase;margin-bottom:8px}
+.fr{display:grid;grid-template-columns:92px 1fr auto;gap:12px;align-items:center;font-size:16px;line-height:1.55}
+.fr i{height:9px;border-radius:5px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}
+.fr i:after{content:"";position:absolute;inset:0;border-radius:5px;background:currentColor;transform-origin:0 0;transform:scaleX(var(--k))}
+.fr .good{color:#5fe08a}.fr .ok{color:var(--gold)}.fr .bad{color:#ff7a5c}
+.fr b{min-width:74px;text-align:right;font-variant-numeric:tabular-nums}
+#form p{margin-top:8px;font-weight:700;font-size:17px;line-height:1.3}
+#flash{position:fixed;left:0;right:0;top:21%;text-align:center;pointer-events:none;text-shadow:0 3px 18px rgba(0,0,0,.6);text-transform:uppercase}
+#flash strong{display:block;font:900 clamp(60px,11vw,170px)/.86 Big,sans-serif}
+#flash span{font-weight:700;font-size:clamp(20px,2vw,32px);text-transform:none}
+#flash.pop strong{animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.55);opacity:0}}
+.board{position:fixed;display:flex;gap:10px}
+.btn{background:var(--line);color:var(--ink);padding:12px 22px;border-radius:8px}
+.btn.gold{background:var(--gold)}
+#setup{position:fixed;inset:0;display:flex;align-items:center;padding:5vw;background:linear-gradient(90deg,rgba(24,12,9,.9) 34%,rgba(24,12,9,0) 82%)}
+#setup .in{max-width:500px;display:grid;gap:18px}
+#setup h1{font-size:clamp(60px,9vw,140px)}
+#setup .opts{display:flex;gap:8px;flex-wrap:wrap}
+#setup .opts button{padding:11px 18px;border-radius:8px;border:3px solid rgba(255,246,236,.55)}
+#setup .opts button[aria-pressed=true]{background:var(--line);color:var(--ink);border-color:var(--line)}
+#setup .btn{font-size:21px;padding:16px 26px;justify-self:start}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}

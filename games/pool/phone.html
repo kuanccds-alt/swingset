@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Phone Pool: controller</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="phone-page">
+  <h1 id="who">Phone Pool</h1>
+  <p class="muted" id="msg"></p>
+
+  <section id="s-room" class="hidden">
+    <p><b>Join a table.</b> The easiest way is to scan the QR code on the table screen. Or type its room code:</p>
+    <p class="row"><input id="roomcode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="ROOM CODE">
+      <select id="roomplayer"><option value="1">Player 1</option><option value="2">Player 2</option></select></p>
+    <p><button class="primary" id="roomgo" style="width:100%">Join</button></p>
+    <p><button id="hosthere" style="width:100%">Show the table on this device instead</button></p>
+  </section>
+
+  <section id="s-join">
+    <p>Tap to join. If the phone asks to use motion and orientation, tap <b>Allow</b>.</p>
+    <button class="primary big" id="join" style="width:100%">Join game</button>
+  </section>
+
+  <section id="s-wait" class="hidden"><p id="waittext">Waiting…</p></section>
+
+  <section id="s-select" class="hidden">
+    <p><b>1. Pick the ball you want to hit.</b> You can also click it on the computer.</p>
+    <div class="grid" id="balls"></div>
+    <p style="margin-top:14px"><button id="freeaim" style="width:100%">Skip, just aim</button></p>
+  </section>
+
+  <section id="s-aim" class="hidden">
+    <p><b>2. Aim.</b> <span id="aimhelp"></span></p>
+    <div id="dial">0°</div>
+    <button class="primary big" id="lock" style="width:100%">Lock aim</button>
+    <p class="row"><button id="left">◀ nudge</button><button id="recenter">Recenter</button><button id="right">nudge ▶</button></p>
+    <label class="opt">Aim by
+      <select id="aimmode"><option value="rotate">rotating the phone flat</option><option value="tilt">tilting left / right</option><option value="touch">swiping the screen</option></select></label>
+    <label class="opt">Sensitivity
+      <select id="sens"><option value="0.3">fine</option><option value="1" selected>normal</option><option value="2">fast</option></select></label>
+    <p><button data-back style="width:100%">Back to balls</button></p>
+  </section>
+
+  <section id="s-power" class="hidden">
+    <p><b>3. Power.</b> <span id="powerhelp"></span></p>
+    <div id="meter"><i></i></div>
+    <p class="muted" id="reading">&nbsp;</p>
+    <button class="primary big" id="pull" style="width:100%">Hold and pull back</button>
+    <label class="opt" style="margin-top:12px">Power by
+      <select id="powermode"><option value="motion">moving the phone back</option><option value="touch">dragging on the screen</option></select></label>
+    <label class="opt">Full power is a pull of
+      <select id="full"><option value="0.2">20 cm</option><option value="0.35" selected>35 cm</option><option value="0.5">50 cm</option></select></label>
+    <p><button data-back style="width:100%">Back to aiming</button></p>
+  </section>
+
+  <canvas id="mini" class="hidden" width="448" height="224"></canvas>
+  <div id="error"></div>
+</main>
+<script src="../../shared/bridge-pad.js"></script>
+<script src="phone-net.js"></script>
+<script src="motion.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>
