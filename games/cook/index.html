@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kitchen</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+#tickets{position:fixed;left:12px;top:10px;right:190px;display:flex;gap:10px;pointer-events:none;align-items:flex-start}
+.tk{background:var(--line);color:var(--ink);border-radius:8px;padding:8px 11px;width:min(280px,26vw);font-size:14px;line-height:1.25}
+.tk h3{font:900 22px/1 Big,sans-serif;text-transform:uppercase}
+.tk ul{margin:4px 0;padding-left:16px;font-weight:700}
+.tk p{font-size:12px}
+.tk .bar{height:6px;background:rgba(0,0,0,.15);border-radius:3px;margin-top:5px;overflow:hidden}.tk .bar i{display:block;height:100%;background:#19b56b}
+#score{position:fixed;right:14px;top:10px;text-align:right;color:var(--line);text-shadow:0 2px 6px #000}
+#score b{display:block;font:900 62px/.85 Big,sans-serif}#score span{font-weight:700;font-size:20px}
+.tag{position:fixed;left:0;top:0;pointer-events:none;white-space:nowrap;font-weight:700;font-size:14px;color:#fff;text-align:center;text-shadow:0 1px 3px #000,0 0 6px #000;line-height:1.15}
+.tag small{display:block;font-size:12px;opacity:.9}
+.tag.hand{font-size:16px}
+#news{position:fixed;left:14px;bottom:12px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000;font-size:18px;pointer-events:none;line-height:1.4}
+#verdict{position:fixed;right:14px;bottom:14px;width:min(360px,32vw);border-left:8px solid var(--gold)}
+#verdict h3{font:900 28px/1 Big,sans-serif;text-transform:uppercase}
+#verdict .stars{font-size:28px;color:var(--gold);letter-spacing:3px}
+#verdict ul{padding-left:18px;font-size:15px;font-weight:700}
+#flash{top:36%}
+#setup .in{max-width:520px}
+#setup li{margin-bottom:3px}
+</style></head><body>
+<canvas id="c"></canvas><div id="tags"></div><div id="tickets"></div><div id="score" hidden><b></b><span></span></div><div id="news"></div>
+<div id="verdict" class="panel" hidden></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Kitchen</h1>
+<p id="msg">One kitchen, and each phone is one hand. Cook together.</p>
+<ul>
+<li><b>Point</b> the phone to move your hand. <b>Hold GRIP</b> to hold on to something.</li>
+<li><b>Twist</b> your wrist to pour. <b>Flick down</b> to chop, shake or crack an egg. <b>Flick up</b> to toss a pan.</li>
+<li>Open the <b>Pantry</b> on your phone for any ingredient. It lands in the crate.</li>
+<li>Take a pot, bowl or plate by its <b>rim</b>, a pan by its <b>handle</b>. The middle gets the food.</li>
+<li>Grip a stove knob and twist. Plate the food, slide it to the window, then grip the bell.</li>
+</ul>
+<div class="opts"><button class="btn gold" id="go">Open the restaurant</button><button class="btn" id="free">Free cooking</button></div></div></div>
+<script type="module" src="game.js"></script></body></html>

@@ -1,6 +1,6 @@
 # Swingset
 
-Seven motion games on a big screen, with your phone as the controller: golf, bowling, fly fishing, bottle flip, pool, ping pong and racing.
+Eight motion games on a big screen, with your phone as the controller: golf, bowling, fly fishing, bottle flip, pool, ping pong, racing and a co-op kitchen.
 
 Open the page on a laptop or TV, then scan the code with up to four phones. There is no build step: every file is served as it is.
 

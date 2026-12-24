@@ -7,5 +7,6 @@ window.GAMES = [
   { id: 'pool', name: 'Pool', max: 2, blurb: '8-ball. Turn to aim, pull back to shoot.', move: 'Your phone is the cue', pad: 'phone.html' },
   { id: 'pong', name: 'Ping pong', max: 2, blurb: 'Head to head, or against the computer.', move: 'Your phone is the bat', pad: 'phone.html' },
   { id: 'race', name: 'Racing', max: 4, blurb: 'Four tracks, items and drifting, up to four karts.', move: 'Your phone is the wheel', pad: 'controller.html' },
+  { id: 'cook', name: 'Kitchen', max: 4, blurb: 'Co-op cooking. Each phone is one hand, and burnt or oversalted food goes back.', move: 'Point to move, hold to grip, twist to pour', pad: 'pad.html' },
 ];
 window.SEAT_COLORS = ['#ff5a36', '#2f7bff', '#ffc21a', '#19b56b'];
