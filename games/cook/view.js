@@ -1,7 +1,7 @@
 // Draws the kitchen. It only reads the simulation.
 import { THREE, mesh, mat, canvasTexture, color } from '../../shared/kit.js';
 import { PANTRY } from './pantry.js';
-import { BURNERS, SPOT, KNOBS, liquidMass } from './sim.js';
+import { BURNERS, SPOT, KNOBS, SIZE, liquidMass } from './sim.js';
 const V2 = (r, y) => new THREE.Vector2(r, y);
 const box = (w, h, d, m, x, y, z, p, cast) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, p, cast);
 const cyl = (a, b, h, m, x, y, z, p, n = 24) => mesh(new THREE.CylinderGeometry(a, b, h, n), m, x, y, z, p);
@@ -59,7 +59,10 @@ function shade(out, d, core, s) {
 function foodMesh(o) {
   const d = PANTRY[o.key] || PANTRY.flour, g = new THREE.Group(), top = mat(d.color), bottom = mat(d.color), r = o.r;
   const both = (geo, x, y, z, m = top) => mesh(geo, m, x, y, z, g);
-  if (o.key === 'pancake') { both(new THREE.CylinderGeometry(r, r, 0.09, 28), 0, 0.05, 0, bottom); both(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.08, 28), 0, 0.13, 0, top); }
+  if (d.shape === 'fold') { const b = both(new THREE.CylinderGeometry(r, r, 0.1, 28, 1, false, 0, Math.PI), 0, 0.06, 0, bottom), t = both(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.1, 28, 1, false, 0, Math.PI), 0.04, 0.17, 0); b.rotation.y = t.rotation.y = 0.5; }
+  else if (d.shape === 'cake') { both(new THREE.CylinderGeometry(r * 0.85, r * 0.85, 0.3, 30), 0, 0.16, 0, bottom); both(new THREE.SphereGeometry(r * 0.85, 30, 8, 0, 7, 0, Math.PI / 2), 0, 0.31, 0).scale.y = 0.25; }
+  else if (d.shape === 'mound') { const m = both(new THREE.SphereGeometry(r * 0.85, 24, 12, 0, 7, 0, Math.PI / 2), 0, 0.02, 0); m.scale.y = 0.6; for (let i = 0; i < 10; i++) { const a = i * 2.4, rr = r * 0.5 * Math.sqrt(i / 10); ball(r * 0.17, i % 2 ? top : bottom, Math.cos(a) * rr, 0.04 + r * 0.45 * (1 - i / 14), Math.sin(a) * rr, g, 10); } }
+  else if (o.key === 'pancake') { both(new THREE.CylinderGeometry(r, r, 0.09, 28), 0, 0.05, 0, bottom); both(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.08, 28), 0, 0.13, 0, top); }
   else if (o.cracked) {
     const white = mat('#e8f0f4', { transparent: true, opacity: 0.75 }), yolk = mat('#ffb014', { roughness: 0.25 });
     const w = cyl(r * 1.7, r * 1.7, 0.06, white, 0, 0.04, 0, g, 11); const y = ball(r * 0.55, yolk, r * 0.2, 0.1, 0, g); y.scale.y = 0.6; const bits = new THREE.Group(); for (let i = 0; i < 9; i++) ball(0.11 + (i % 3) * 0.03, top, Math.cos(i * 2.4) * r * (0.3 + i % 4 * 0.3), 0.1, Math.sin(i * 2.4) * r * (0.3 + i % 4 * 0.3), bits, 8); bits.visible = false; g.add(bits); g.userData = { white: w, yolk: y, bits, whiteMat: white };
@@ -85,7 +88,7 @@ function pourMesh(o) {
 }
 function lathe(pts, m, g) { const s = mesh(new THREE.LatheGeometry(pts.map(([r, y]) => V2(r, y)), 40), m, 0, 0, 0, g); s.material.side = THREE.DoubleSide; return s; }
 function vesselMesh(o) {
-  const g = new THREE.Group(), r = o.r;
+  const g = new THREE.Group(), r = o.r / SIZE;
   if (o.type === 'board') { box(r * 2.2, 0.14, r * 1.5, mat('#d9a866'), 0, 0.07, 0, g); g.userData.floor = 0.14; }
   else {
     if (o.type === 'pan') { lathe([[0, 0.04], [r * 0.86, 0.04], [r, 0.3]], mat('#35353c', { metalness: 0.6, roughness: 0.4 }), g); box(0.22, 0.12, 1.15, '#8a4a2a', 0, 0.26, r + 0.5, g); g.userData.floor = 0.07; }
@@ -100,10 +103,10 @@ function vesselMesh(o) {
 }
 function toolMesh(o) {
   const g = new THREE.Group();
-  if (o.type === 'knife') { box(0.13, 0.05, 1.0, metal, 0, 0.1, -0.35, g); box(0.16, 0.12, 0.55, '#2a1a14', 0, 0.1, 0.42, g); }
+  if (o.type === 'knife') { box(0.15, 0.05, 1.05, metal, 0, 0.1, -0.45, g); box(0.17, 0.12, 0.55, '#2a1a14', 0, 0.1, 0.35, g); }
   if (o.type === 'spatula') { box(0.6, 0.04, 0.55, metal, 0, 0.06, -0.55, g); box(0.1, 0.07, 1.0, '#d8443a', 0, 0.1, 0.2, g); }
   if (o.type === 'spoon') { const h = ball(0.25, wood, 0, 0.12, -0.55, g); h.scale.y = 0.45; box(0.12, 0.1, 1.1, wood, 0, 0.11, 0.15, g); }
-  if (o.type === 'lid') { const d = mesh(new THREE.SphereGeometry(o.r, 28, 8, 0, 7, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e8eef2', metalness: 0.5, roughness: 0.2, transparent: true, opacity: 0.55 }), 0, 0, 0, g); d.scale.y = 0.3; ball(0.14, dark, 0, o.r * 0.3 + 0.06, 0, g); }
+  if (o.type === 'lid') { const d = mesh(new THREE.SphereGeometry(o.r / SIZE, 28, 8, 0, 7, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e8eef2', metalness: 0.5, roughness: 0.2, transparent: true, opacity: 0.55 }), 0, 0, 0, g); d.scale.y = 0.3; ball(0.14, dark, 0, o.r / SIZE * 0.3 + 0.06, 0, g); }
   return g;
 }
 function handMesh(c) {
@@ -112,11 +115,12 @@ function handMesh(c) {
   const fingers = []; for (let i = 0; i < 3; i++) { const f = new THREE.Group(); f.position.set((i - 1) * 0.21, 0, -0.17); const seg = mesh(new THREE.CapsuleGeometry(0.095, 0.3, 4, 10), skin, 0, 0, -0.22, f); seg.rotation.x = Math.PI / 2; wrist.add(f); fingers.push(f); }
   const thumb = mesh(new THREE.CapsuleGeometry(0.1, 0.24, 4, 10), skin, -0.38, -0.02, -0.02, wrist); thumb.rotation.set(Math.PI / 2, 0, 0.7);
   const shadow = mesh(new THREE.RingGeometry(0.24, 0.32, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthTest: false }), 0, 0, 0, null, false); shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 5;
-  g.userData = { wrist, fingers, shadow }; return g;
+  wrist.scale.setScalar(1.15); shadow.scale.setScalar(1.15); g.userData = { wrist, fingers, shadow }; return g;
 }
 
 export function view(scene) {
   const things = new Map(), hands = new Map(), spillPool = [], puffs = [], drops = [], update = room(scene);
+  const aim = new Map(), aimGeo = new THREE.RingGeometry(0.92, 1, 40);
   const puffGeo = new THREE.SphereGeometry(0.14, 8, 6), dropGeo = new THREE.SphereGeometry(0.055, 6, 5), col = new THREE.Color();
   function particle(list, geo, c, x, y, z, v, life, o = 0.6) { if (list.length > 260) return; const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.position.set(x, y, z); scene.add(m); list.push({ m, v, t: 0, life, o }); }
   function step(list, dt, grav) { for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; p.t += dt; p.v[1] -= grav * dt; p.m.position.x += p.v[0] * dt; p.m.position.y += p.v[1] * dt; p.m.position.z += p.v[2] * dt; p.m.material.opacity = p.o * (1 - p.t / p.life); if (grav === 0) p.m.scale.setScalar(1 + p.t); if (p.t > p.life) { scene.remove(p.m); p.m.material.dispose(); list.splice(i, 1); } } }
@@ -125,41 +129,45 @@ export function view(scene) {
     burst(x, z, c, n = 14) { for (let i = 0; i < n; i++) particle(drops, dropGeo, c, x, 0.5, z, [rnd(3), 1.5 + Math.random() * 3, rnd(3)], 0.7, 1); },
     height(k, o) {
       if (o.held != null) return o.kind === 'vessel' ? 0.55 : o.type === 'knife' || o.type === 'spoon' || o.type === 'spatula' ? 0.55 : 0.9;
-      const v = o.in != null && k.items.get(o.in); if (v) { const t = things.get(v.id); return this.height(k, v) + (t ? t.userData.floor : 0.1); }
+      const v = o.in != null && k.items.get(o.in); if (v) { const t = things.get(v.id); return this.height(k, v) + (t ? t.userData.floor * SIZE : 0.1); }
       if (o.kind === 'vessel' && BURNERS.some((b) => Math.hypot(b.x - o.x, b.z - o.z) < 0.1)) return 0.18;
-      if (o.type === 'lid') { const u = [...k.items.values()].find((p) => (p.type === 'pan' || p.type === 'pot') && Math.hypot(p.x - o.x, p.z - o.z) < 0.5); if (u) return this.height(k, u) + (u.type === 'pot' ? 0.98 : 0.32); }
+      if (o.type === 'lid') { const u = [...k.items.values()].find((p) => (p.type === 'pan' || p.type === 'pot') && Math.hypot(p.x - o.x, p.z - o.z) < 0.5); if (u) return this.height(k, u) + (u.type === 'pot' ? 0.98 : 0.32) * SIZE; }
       return 0.02;
     },
     draw(k, dt, time) {
       update(k);
       for (const [id, g] of things) if (!k.items.has(id)) { scene.remove(g); things.delete(id); }
       for (const o of k.items.values()) {
-        const sig = o.kind === 'food' ? `${o.cut}${o.cracked}` : '';
+        const sig = o.kind === 'food' ? `${o.cut}${o.cracked}${!!o.grated}` : '';
         let g = things.get(o.id);
         if (g && g.userData.sig !== sig) { scene.remove(g); g = null; }
-        if (!g) { g = o.kind === 'food' ? foodMesh(o) : o.kind === 'pour' ? pourMesh(o) : o.kind === 'vessel' ? vesselMesh(o) : toolMesh(o); g.userData.sig = sig; g.position.set(o.x, 0.02, o.z); g.rotation.order = 'ZXY'; scene.add(g); things.set(o.id, g); }
+        if (!g) { g = o.kind === 'food' ? foodMesh(o) : o.kind === 'pour' ? pourMesh(o) : o.kind === 'vessel' ? vesselMesh(o) : toolMesh(o); g.userData.sig = sig; if (o.kind !== 'food') g.scale.setScalar(SIZE);
+          if (o.grated) for (let i = 0; i < 22; i++) { const a = i * 2.4, rr = Math.sqrt(i / 22) * o.r * 0.7; box(0.16, 0.03, 0.035, '#f6c94a', Math.cos(a) * rr, 0.3 + (i % 3) * 0.02, Math.sin(a) * rr, g).rotation.y = a * 2; }
+          g.position.set(o.x, 0.02, o.z); g.rotation.order = 'ZXY'; scene.add(g); things.set(o.id, g); }
         const y = this.height(k, o), ease = 1 - Math.exp(-dt * 18);
         g.position.x += (o.x - g.position.x) * ease; g.position.z += (o.z - g.position.z) * ease; g.position.y += (y - g.position.y) * ease;
         g.rotation.z += (-(o.tilt || 0) * Math.PI / 180 - g.rotation.z) * ease;
         const u = g.userData;
         if (o.kind === 'food') {
+          const full = PANTRY[o.key]?.g || o.mass, shrink = u.d.melt ? Math.max(0.25, Math.sqrt(o.mass / full)) : 1, flat = o.melted || 0;
+          g.scale.set(shrink * (1 + flat * 0.35), shrink * (1 - flat * 0.6), shrink * (1 + flat * 0.35));
           const d = u.d, down = o.down === 'a', low = down ? o.a : o.b, high = down ? o.b : o.a;
           if (o.cracked) {
             const s = (o.a + o.b) / 2; shade(u.top.color, d, o.core, s);
             u.whiteMat.color.set('#dfeaf0').lerp(col.set('#fdfdfa'), Math.min(1, o.core * 1.6)).lerp(BROWN, Math.min(0.8, Math.max(0, s - 0.5))).lerp(BLACK, Math.min(0.95, Math.max(0, s - 1.25) * 1.3)); u.whiteMat.opacity = 0.65 + Math.min(0.35, o.core);
             const mixed = o.stirred > 0.5; u.bits.visible = mixed; u.white.visible = u.yolk.visible = !mixed; if (mixed) shade(u.top.color, { color: '#ffcf30', done: '#ffd850', cat: '' }, o.core, (o.a + o.b) / 2);
-          } else { shade(u.bottom.color, d, o.core, low); shade(u.top.color, d, o.core, high); }
+          } else { shade(u.bottom.color, d, o.core, low); shade(u.top.color, d, o.core, high); if (o.buttered > 2) u.top.color.lerp(col.set('#ffd84a'), 0.25); u.top.roughness = o.buttered > 2 || o.fried ? 0.35 : 0.8; }
           const hot = Math.max(o.a, o.b); if (hot > 1.3 && o.in != null && Math.random() < dt * 8) particle(puffs, puffGeo, '#333', o.x + rnd(0.5), y + 0.3, o.z + rnd(0.5), [rnd(0.3), 1.4, rnd(0.3)], 1.6, 0.55);
         }
         if (o.kind === 'vessel' && u.liq) {
           const m = liquidMass(o), liq = u.liq; liq.visible = m > 0.5;
           if (liq.visible) {
             col.setRGB(0, 0, 0); let r = 0, gg = 0, b = 0; for (const [key, grams] of Object.entries(o.liquid)) { const c = new THREE.Color(key === 'batter' ? '#f0d890' : PANTRY[key]?.color || '#ccc'), w = grams * (key === 'water' ? 0.3 : 1) / (m - (o.liquid.water || 0) * 0.7); r += c.r * w; gg += c.g * w; b += c.b * w; }
-            liq.material.color.setRGB(Math.min(1, r), Math.min(1, gg), Math.min(1, b));
-            const full = o.type === 'pot' ? Math.min(1, m / 1500) : Math.min(1, m / 500), rad = o.type === 'pot' ? o.r * 0.83 : o.type === 'bowl' ? o.r * (0.5 + full * 0.45) : o.type === 'plate' ? o.r * (0.25 + full * 0.4) : o.r * (0.45 + full * 0.4);
+            liq.material.color.setRGB(Math.min(1, r), Math.min(1, gg), Math.min(1, b)).lerp(BROWN, Math.min(0.8, (o.scorch || 0) * 0.5)).lerp(BLACK, Math.max(0, (o.scorch || 0) - 1.6) * 0.6);
+            const R = o.r / SIZE, full = o.type === 'pot' ? Math.min(1, m / 1500) : Math.min(1, m / 500), rad = o.type === 'pot' ? R * 0.83 : o.type === 'bowl' ? R * (0.5 + full * 0.45) : o.type === 'plate' ? R * (0.25 + full * 0.4) : R * (0.45 + full * 0.4);
             liq.scale.set(rad, 1, rad); liq.position.y = u.floor + (o.type === 'pot' ? full * 0.75 : o.type === 'bowl' ? full * 0.45 : 0.015);
           }
-          if (o.temp > 97 && m > 30 && Math.random() < dt * 14) particle(drops, dropGeo, '#fff', o.x + rnd(o.r), y + liq.position.y, o.z + rnd(o.r), [0, 0.7, 0], 0.35, 0.8);
+          if (o.temp > 97 && m > 30 && Math.random() < dt * 14) particle(drops, dropGeo, '#fff', o.x + rnd(o.r), y + liq.position.y * SIZE, o.z + rnd(o.r), [0, 0.7, 0], 0.35, 0.8);
           if (o.temp > 90 && m > 30 && Math.random() < dt * 5) particle(puffs, puffGeo, '#fff', o.x + rnd(o.r), y + 0.8, o.z + rnd(o.r), [rnd(0.2), 1.2, rnd(0.2)], 1.4, 0.3);
           if (o.fire > 0) for (let i = 0; i < 2; i++) if (Math.random() < dt * 30) particle(puffs, puffGeo, ['#ff5a10', '#ffb020', '#ffe060'][i + (Math.random() > 0.5)], o.x + rnd(o.r * 1.3), y + 0.2, o.z + rnd(o.r * 1.3), [rnd(0.5), 2 + Math.random() * o.fire, rnd(0.5)], 0.6, 0.9);
           if (o.temp > 150 && m < 5 && k.inside(o).length && Math.random() < dt * 8) particle(drops, dropGeo, '#ffe8b0', o.x + rnd(o.r), y + 0.15, o.z + rnd(o.r), [rnd(1), 1.2, rnd(1)], 0.3, 0.9);
@@ -174,10 +182,16 @@ export function view(scene) {
       for (const h of k.hands.values()) {
         let g = hands.get(h.seat); if (!g) { g = handMesh(color(h.seat)); hands.set(h.seat, g); scene.add(g, g.userData.shadow); g.position.set(h.x, 1.6, h.z); }
         const o = h.holding && k.items.get(h.holding), e = 1 - Math.exp(-dt * 20);
-        const y = o ? this.height(k, o) + ((o.kind === 'pour' ? things.get(o.id)?.userData.tall || 0.7 : 0.35)) : h.grip ? 0.45 : 1.35;
+        const y = o ? this.height(k, o) + ((o.kind === 'pour' ? (things.get(o.id)?.userData.tall || 0.7) * SIZE : 0.4)) : h.grip ? 0.45 : 1.35;
         g.position.x += (h.x - g.position.x) * e; g.position.z += (h.z + 0.15 - g.position.z) * e; g.position.y += (y - g.position.y) * e;
         g.userData.wrist.rotation.z = -h.roll * Math.PI / 180; g.userData.fingers.forEach((f) => (f.rotation.x += ((h.grip ? -1.25 : -0.15) - f.rotation.x) * e));
         g.userData.wrist.visible = h.stun <= 0 || Math.floor(time * 10) % 2 === 0; g.userData.shadow.position.set(h.x, 0.2, h.z);
+      }
+      // a ring round whatever an open hand would take
+      for (const [seat, m] of aim) if (!k.hands.has(seat)) { scene.remove(m); aim.delete(seat); }
+      for (const h of k.hands.values()) {
+        let m = aim.get(h.seat); if (!m) { m = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: color(h.seat), transparent: true, opacity: 0.9, depthTest: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; scene.add(m); aim.set(h.seat, m); }
+        const t = !h.grip && !h.holding && k.under(h); m.visible = !!t; if (t) { m.position.set(t.x, this.height(k, t) + 0.15, t.z); m.scale.setScalar(t.r + 0.08); }
       }
       // spills
       while (spillPool.length < k.spills.length) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false })); m.rotation.x = -Math.PI / 2; scene.add(m); spillPool.push(m); }

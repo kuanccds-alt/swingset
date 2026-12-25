@@ -73,5 +73,18 @@ Flour,#f6f0e0,tag:flour; Bread flour,#f4ecd8,tag:flour; Cornflour,#faf8f0; Sugar
 export const LIST = Object.values(C);
 // Made in the kitchen, so not on the pantry shelves.
 C.pancake = { id: 'pancake', name: 'Pancake', color: '#f0d890', done: '#d8a048', cat: 'Bread & dough', kind: 'food', shape: 'patty', g: 100, cook: 14, raw: 0, tags: ['pancake'] };
+function made(id, name, color, extra) { C[id] = { id, name, color, done: '#c8862c', cat: 'Bread & dough', kind: 'food', shape: 'patty', g: 100, cook: 16, raw: 1, tags: [id], made: 1, ...extra }; }
+made('omelette', 'Omelette', '#f6d24a', { shape: 'fold', cat: 'Dairy & eggs', raw: 0, tags: ['omelette', 'egg'], done: '#f0c040' });
+made('scrambled-eggs', 'Scrambled eggs', '#f8d038', { shape: 'mound', cat: 'Dairy & eggs', raw: 0, tags: ['scrambled-eggs', 'egg'], done: '#f4c830' });
+made('cake', 'Cake', '#f4dc9a', { shape: 'cake', cook: 30, raw: 0 });
+made('bread-dough', 'Dough', '#f0e2c4', { shape: 'mound', cook: 36, raw: 0, tags: ['bread-dough', 'dough', 'bread'] });
+made('fresh-pasta', 'Fresh pasta', '#f2d478', { shape: 'mound', cook: 18, raw: 0, cat: 'Grains & pasta', boil: 1, tags: ['fresh-pasta', 'pasta', 'grain'] });
+made('whipped-cream', 'Whipped cream', '#fffdf6', { shape: 'mound', cat: 'Dairy & eggs', fat: 8 });
+made('mash', 'Mashed potato', '#f4e4ac', { shape: 'mound', cat: 'Vegetables', tags: ['mash', 'potato', 'veg'] });
+made('guacamole', 'Guacamole', '#8aa83c', { shape: 'mound', cat: 'Vegetables', tags: ['guacamole', 'veg'] });
+for (const id of ['butter', 'chocolate', 'ice-cream']) C[id].melt = 1;
+for (const [id, name, color, extra] of [['batter', 'Batter', '#f0d890', {}], ['cake-batter', 'Cake batter', '#f4dc9a', { sugar: 0.2 }], ['beaten-egg', 'Beaten egg', '#f8cc30', {}], ['custard', 'Custard', '#f8d860', { sugar: 0.12 }], ['caramel', 'Caramel', '#b86a14', { sugar: 1 }], ['vinaigrette', 'Vinaigrette', '#c8b838', { sour: 0.12, fat: 0.7 }], ['smoothie', 'Smoothie', '#e86a8a', { sugar: 0.08 }], ['white-sauce', 'White sauce', '#f4eccc', { fat: 0.2 }]])
+  C[id] = { id, name, color, kind: 'pour', shape: 'bottle', rate: 30, made: 1, tags: [id], ...extra };
+C['melted-butter'].made = 1;
 export const PANTRY = C;
 export const CATS = [...new Set(LIST.map((d) => d.cat))];

@@ -6,6 +6,7 @@ main{gap:9px}#title{font-size:30px}#text{font-size:15px;min-height:2.4em}
 #main{font-size:54px}#main.on{filter:brightness(.72)}
 #drag{flex:1;min-height:130px;border:3px dashed rgba(255,246,236,.5);border-radius:12px;display:grid;place-items:center;text-align:center;font-weight:700;touch-action:none;padding:8px}
 #tilt{width:100%;height:36px}
+#act{min-height:110px;border-radius:12px;background:var(--gold,#ffc21a);color:#2a100b;font:900 38px/1 Big,sans-serif;text-transform:uppercase;touch-action:none}#act.down{filter:brightness(.75)}#act[hidden]{display:none}
 #shop{position:fixed;inset:0;background:#1c0d0a;display:flex;flex-direction:column;gap:8px;padding:14px 12px;z-index:5}
 #shop[hidden]{display:none}
 #find{font:700 18px Barlow,sans-serif;padding:11px;border-radius:8px;border:0;-webkit-user-select:text;user-select:text}
@@ -20,7 +21,7 @@ main{gap:9px}#title{font-size:30px}#text{font-size:15px;min-height:2.4em}
 <div class="row" id="starts" hidden><button id="open">Open restaurant</button><button id="freeb">Free cooking</button></div>
 <div id="drag" hidden>Drag to move your hand</div>
 <input id="tilt" type="range" min="-130" max="130" value="0" aria-label="Twist your hand to pour" hidden>
-<div class="row" id="flicks" hidden><button id="down">Flick down<br>chop · shake · crack</button><button id="up">Flick up<br>toss · flip</button></div>
+<button id="act" hidden></button>
 <button id="main">Grip</button>
 <div class="row"><button id="pantry">Pantry</button><button id="centre">Re-centre</button></div>
 </main>

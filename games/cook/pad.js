@@ -1,9 +1,10 @@
 // One phone, one hand. Point to move, twist to pour, flick to chop, hold to grip.
-import { $, el, onSample, onMessage, send, live, buzz, say, sensor, touch, sound, hold } from '../../shared/padkit.js';
+import { $, el, onSample, onMessage, send, live, buzz, say, sensor, touch, sound } from '../../shared/padkit.js';
+import { unlock } from '../../shared/sound.js';
 import { rot } from '../../shared/swing.js';
 import { LIST, CATS, PANTRY } from './pantry.js';
 const D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => ((a + 540) % 360) - 180;
-const FLICK = 240;                                          // degrees a second: faster than this nod is a flick, not aiming
+const FLICK = 200;                                          // degrees a second: faster than this nod is a flick, not aiming
 const HALF_YAW = 30, HALF_PITCH = 22;                        // degrees of pointing that reach the edge of the counter
 let st = null, x = 0, z = 0.3, r = 0, zero = null, gripping = false;
 const past = [];                                            // where the hand just was, so a flick does not drag it
@@ -43,20 +44,25 @@ const playing = () => st && (st.phase === 'play' || st.phase === 'free');
 let trail = 0;
 function moved() { if (!playing()) return; live({ t: 'h', ...pose() }); clearTimeout(trail); trail = setTimeout(() => send({ t: 'h', ...pose() }), 120); }
 function flick(d, p) { if (!playing()) return; sound('whoosh', p * 0.6); send({ t: 'flick', d, p: Math.round(p * 100) / 100, ...pose() }); }
-function grip(on) { gripping = on; $('main').classList.toggle('on', on); $('main').textContent = on ? (touch ? 'Let go' : 'Holding') : 'Grip'; if (playing()) { send({ t: 'grip', on, ...pose() }); if (navigator.vibrate) navigator.vibrate(on ? 15 : 8); } }
+function grip(on) { gripping = on; if (!on) { latched = false; act(false); $('act').hidden = true; } $('main').classList.toggle('on', on); $('main').textContent = on ? 'Holding' : 'Grip'; if (playing()) { send({ t: 'grip', on, ...pose() }); if (navigator.vibrate) navigator.vibrate(on ? 15 : 8); } }
 
-// Grip by holding with motion on; with no sensors the other controls need the thumb, so it toggles.
-if (touch) $('main').onclick = () => grip(!gripping);
-else hold($('main'), () => grip(true), () => grip(false));
+// Hold to grip and lift to let go, or tap once to grab and again to drop. Pointer events, so a second thumb still works.
+let downAt = 0, latched = false, latchedAt = 0;
+$('main').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (latched) { latched = false; return grip(false); } downAt = performance.now(); grip(true); });
+for (const n of ['pointerup', 'pointercancel']) $('main').addEventListener(n, () => { if (!gripping || latched || !downAt) return; if (performance.now() - downAt < 300) { latched = true; latchedAt = performance.now(); $('main').textContent = 'Tap to let go'; } else grip(false); downAt = 0; });
+// The second button does whatever the thing in your hand is for.
+let acting = false;
+function act(on) { if (acting === on || !playing()) return; acting = on; $('act').classList.toggle('down', on); if (on && navigator.vibrate) navigator.vibrate(12); send({ t: 'act', on, ...pose() }); }
+$('act').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); try { $('act').setPointerCapture(e.pointerId); } catch (x) {} act(true); });
+for (const n of ['pointerup', 'pointercancel']) $('act').addEventListener(n, () => act(false));
 $('centre').onclick = () => { x = 0; z = 0.2; if (lastRaw) zero = { yaw: lastRaw.yaw, pitch: lastRaw.pitch + z * HALF_PITCH }; else { r = 0; $('tilt').value = 0; } moved(); };
 if (touch) {
-  $('drag').hidden = $('tilt').hidden = $('flicks').hidden = false;
+  $('drag').hidden = $('tilt').hidden = false;
   let a = null; const pad = $('drag');
   pad.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (y) {} a = [e.clientX, e.clientY]; });
   pad.addEventListener('pointermove', (e) => { if (!a) return; x = clamp(x + (e.clientX - a[0]) / (pad.clientWidth * 0.6), -1, 1); z = clamp(z + (e.clientY - a[1]) / (pad.clientHeight * 0.75), -1, 1); a = [e.clientX, e.clientY]; moved(); });
   pad.addEventListener('pointerup', () => (a = null)); pad.addEventListener('pointercancel', () => (a = null));
   $('tilt').oninput = () => { r = +$('tilt').value; moved(); };
-  $('down').onclick = () => flick(-1, 0.45); $('up').onclick = () => flick(1, 0.5);
 }
 
 // ---- pantry ----
@@ -76,8 +82,10 @@ $('find').placeholder = `Search ${Math.floor(LIST.length / 10) * 10} ingredients
 $('open').onclick = () => send({ t: 'start' }); $('freeb').onclick = () => send({ t: 'start', free: 1 });
 function draw() {
   const menu = !playing(); $('starts').hidden = !menu; $('main').disabled = $('pantry').disabled = menu;
+  if (!menu && latched && !st.hold && performance.now() - latchedAt > 900) grip(false);       // it left the hand by itself, a cracked egg say
+  const what = !menu && gripping && st.act; $('act').hidden = !what; if (what) $('act').textContent = st.act; else act(false);
   if (menu) say(st.phase === 'over' ? 'Closed' : 'Kitchen', 'Hold the phone flat, pointing at the screen, like a TV remote. Keep a firm grip.');
-  else say(st.hold || (touch ? 'Your hand' : 'Point to move'), st.hold ? 'Twist to pour. Flick down to chop or shake, up to toss.' : 'Hold GRIP to pick up. Middle takes the food, rim or handle takes the pan or pot.');
+  else say(st.hold || (touch ? 'Your hand' : 'Point to move'), st.hold ? (st.act ? 'Use the yellow button, or twist and flick.' : 'Move it where you want it, then let go.') : 'Hold or tap GRIP. A ring shows what you will take. A pan lifts by its handle.');
 }
 let asked = false;
 onMessage((m) => {

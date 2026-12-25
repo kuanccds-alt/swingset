@@ -1,7 +1,8 @@
 import { THREE, $, el, stage, pin, connect, slots, color, nameOf, flash, sound, clamp, ease } from '../../shared/kit.js';
 import { Kitchen, SPOT, isVessel, liquidMass } from './sim.js';
 import { PANTRY } from './pantry.js';
-import { RECIPES, judge, bestOrder } from './recipes.js';
+import { RECIPES, judge, bestOrder, freeRecipe } from './recipes.js';
+import { dishName } from './dish.js';
 import { view } from './view.js';
 
 const S = stage({ sky: null, ambient: 1.9, sun: [-5, 14, 7], sunPower: 2, shadow: 12, far: 90 }), { scene, camera } = S;
@@ -38,7 +39,7 @@ function ring(seat) {
   for (const p of plates) {
     let order = null, result;
     if (phase === 'play') { const best = bestOrder(K, p, orders); if (!best) continue; order = best.o; result = best.r; }
-    else { const all = RECIPES.map((recipe) => ({ recipe, r: judge(K, p, recipe) })).sort((a, b) => b.r.score - a.r.score)[0]; order = { recipe: all.recipe }; result = all.r; }
+    else { const recipe = freeRecipe(K, p, dishName(K, p)); order = { recipe }; result = judge(K, p, recipe); }
     // A plate that matches nothing stays put and costs nothing but time.
     if (result.score < 0.02 && !result.notes.length) continue;
     served++; stars += result.stars; points += result.points; verdict(order.recipe, result);
@@ -67,7 +68,7 @@ function over() {
   const avg = served ? (stars / served).toFixed(1) : '0';
   $('msg').textContent = `Service is over. ${served} plates, ${avg} stars on average, ${points} points.`; flash(`${points} points`, `${served} plates, ${avg} stars each`, 5); sound('win'); tellAll();
 }
-const state = (s) => { const h = K.hands.get(s), o = h && h.holding && K.items.get(h.holding); return { t: 'state', phase, hold: o ? describe(o) : h && h.turn != null ? (h.turn === 3 ? 'Oven knob' : 'Stove knob') : '' }; };
+const state = (s) => { const h = K.hands.get(s), o = h && h.holding && K.items.get(h.holding); return { t: 'state', phase, act: K.actionFor(o), hold: o ? describe(o) : h && h.turn != null ? (h.turn === 3 ? 'Oven knob' : 'Stove knob') : '' }; };
 const tell = (s) => link.send(s, state(s));
 const tellAll = () => slots().forEach(tell);
 function lobby() { if (phase === 'setup') $('go').textContent = slots().length ? `Open with ${slots().length === 1 ? 'one cook' : slots().length + ' cooks'}` : 'Waiting for a phone to join'; }
@@ -83,6 +84,7 @@ const link = connect({
     if (m.t === 'h') K.move(s, num(m.x, -1, 1) * 8, num(m.z, -1, 1) * 4.5, num(m.r, -180, 180));
     if (m.t === 'grip') { if (m.x != null) K.move(s, num(m.x, -1, 1) * 8, num(m.z, -1, 1) * 4.5, num(m.r, -180, 180)); K.grip(s, !!m.on); tell(s); }
     if (m.t === 'flick') { if (m.x != null) K.move(s, num(m.x, -1, 1) * 8, num(m.z, -1, 1) * 4.5, num(m.r, -180, 180)); K.flick(s, m.d < 0 ? -1 : 1, num(m.p, 0, 1)); tell(s); }
+    if (m.t === 'act') { if (m.x != null) K.move(s, num(m.x, -1, 1) * 8, num(m.z, -1, 1) * 4.5, num(m.r, -180, 180)); K.act(s, !!m.on); tell(s); }
     if (m.t === 'get' && typeof m.id === 'string' && PANTRY[m.id]) { const o = K.fetch(m.id); if (o) news(`${nameOf(s)} fetched ${o.name.toLowerCase()}`); }
     handle();
   },
@@ -93,7 +95,7 @@ const buzz = (seat, p, c) => link.send(seat, { t: 'buzz', p, c });
 function handle() {
   for (const e of K.drain()) {
     const h = e.seat != null && K.hands.get(e.seat);
-    if (e.type === 'grab') { sound('tick'); buzz(e.seat, 25); }
+    if (e.type === 'grab') { sound('tick'); buzz(e.seat, 25); tell(e.seat); }
     else if (e.type === 'put') sound('land');
     else if (e.type === 'chop') { sound('clunk'); K.hands.forEach((k) => { const o = k.holding && K.items.get(k.holding); if (o?.type === 'knife') buzz(k.seat, 40); }); const f = K.items.get(e.id); if (f) V.burst(f.x, f.z, PANTRY[f.key].color, 6); }
     else if (e.type === 'tock') sound('tick');
@@ -117,13 +119,18 @@ function handle() {
     else if (e.type === 'flare') { sound('whoosh', 1); news('Water on a grease fire makes it worse!'); }
     else if (e.type === 'out') { sound('good'); news('Fire is out.'); }
     else if (e.type === 'knob') buzz(e.seat, 30);
+    else if (e.type === 'noegg') { sound('tick'); if (e.seat != null) buzz(e.seat, [30, 60, 30], '#ffc21a'); news('Hold the egg over a pan or bowl to crack it.'); }
+    else if (e.type === 'made') { sound('good'); news(e.name); }
+    else if (e.type === 'melted') news(`The ${e.name.toLowerCase()} has melted.`);
+    else if (e.type === 'boilover') { sound('whoosh', 0.8); news('The milk is boiling over! Stir it or lower the heat.'); }
+    else if (e.type === 'spit') { sound('whoosh', 1); news('Water in hot oil. It spits!'); }
   }
 }
 
 // ---- labels ----
 function describe(o) {
-  if (o.kind === 'food') { const d = PANTRY[o.key], st = K.state(o), c = ['', 'sliced', 'diced', 'minced'][o.cut]; return [o.cracked ? (o.stirred > 0.5 ? 'Stirred' : 'Cracked') : '', o.name, c ? ', ' + c : '', st !== 'raw' || !d.raw ? ', ' + st : ''].join(' ').replace(/\s+,/g, ',').trim(); }
-  if (isVessel(o)) { const parts = Object.keys(o.liquid).map((k) => (PANTRY[k]?.name || k).toLowerCase()); const n = K.inside(o).length; if (n) parts.push(n === 1 ? K.inside(o)[0].name.toLowerCase() : n + ' things'); return o.name + (parts.length ? ' with ' + parts.slice(0, 3).join(', ') : '') + (o.fire ? ', ON FIRE' : ''); }
+  if (o.kind === 'food') { const d = PANTRY[o.key], st = K.state(o), c = ['', 'sliced', 'diced', 'minced'][o.cut]; return [o.fried ? 'Fried' : '', o.buttered > 2 ? 'Buttered' : '', o.grated ? 'Cheesy' : '', o.cracked ? (o.stirred > 0.5 ? 'Stirred' : 'Cracked') : '', o.name, c ? ', ' + c : '', st !== 'raw' || !d.raw ? ', ' + st : ''].join(' ').replace(/\s+,/g, ',').trim(); }
+  if (isVessel(o)) { const parts = Object.keys(o.liquid).map((k) => (PANTRY[k]?.name || k).toLowerCase()); const n = K.inside(o).length; if (n) parts.push(n === 1 ? K.inside(o)[0].name.toLowerCase() : n + ' things'); const dish = n > 1 && o.type !== 'board' && o.type !== 'colander' ? dishName(K, o) : ''; return (dish || o.name + (parts.length ? ' with ' + parts.slice(0, 3).join(', ') : '')) + (o.fire ? ', ON FIRE' : ''); }
   return o.name + (o.raw ? ' (raw meat on it)' : '');
 }
 const tags = new Map(), v3 = new THREE.Vector3();
@@ -144,20 +151,19 @@ function labels() {
       if (o.kind === 'pour') a = o.name;
       else if (o.kind === 'food' && o.in != null && (o.core > 0.2 || o.a > 0.2 || o.b > 0.2)) b = K.state(o);
       else if (o.kind === 'food' && o.in == null) a = o.name;
-      else if (isVessel(o) && o.temp > 60) b = `${Math.round(o.temp / 5) * 5}°`;
+      else if (isVessel(o)) { if ((o.type === 'plate' || o.type === 'bowl') && K.inside(o).length + Object.keys(o.liquid).length > 0) a = dishName(K, o); if (o.temp > 60) b = `${Math.round(o.temp / 5) * 5}°`; }
       if (a || b) { const t = label(o.id, ''); set(t, a, b); pin(t, v3.set(o.x, o.kind === 'pour' ? 0 : -0.05, o.z + (o.type === 'pot' || o.type === 'pan' ? o.r + 0.2 : 0.45)), camera, 14); }
     }
     KNOB_X.forEach((x, i) => { if (K.knob[i] > 0.02) { const t = label('k' + i, ''); set(t, i === 3 ? `${Math.round((100 + K.knob[3] * 160) / 5) * 5}°` : `${Math.round(K.knob[i] * 10)}`); pin(t, v3.set(x, 0.3, i === 3 ? -1.1 : -0.05), camera, 14); } });
   }
   tags.forEach((t, k) => { if (!t.used) { t.remove(); tags.delete(k); } });
 }
-const KNOB_X = [-3.4, -1.2, 1.0, 5.55];
+const KNOB_X = [-3.9, -1.3, 1.3, 5.55];
 
 function camSet() {
-  // fit the counter, whatever shape the screen is
-  // during service the order tickets sit over the top of the picture, so the counter drops below them
-  const a = camera.aspect, t = Math.tan(camera.fov * Math.PI / 360), service = phase === 'play', need = Math.max(9.4 / (t * a), (service ? 6.7 : 5.5) / t);
-  camera.position.set(0, need * 0.83, need * 0.56 - (service ? 1.15 : 0)); camera.lookAt(0, 0, service ? -1.5 : -0.35);
+  // Fit the counter, whatever shape the screen is, looking down at about 47 degrees. During service the tickets sit on top, so the counter drops below them.
+  const a = camera.aspect, t = Math.tan(camera.fov * Math.PI / 360), service = phase === 'play', need = Math.max(10 / (t * a), (service ? 6 : 5.2) / t);
+  const look = service ? -1.2 : -0.1; camera.position.set(0, need * 0.73, look + need * 0.68); camera.lookAt(0, 0, look);
 }
 let tellT = 0;
 function tick(dt) {

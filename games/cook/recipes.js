@@ -16,7 +16,19 @@ export const RECIPES = [
   { id: 'soup', name: 'Vegetable soup', pts: 170, how: 'Dice, boil in stock in the pot, then pour into a bowl.', bowl: 1, need: [{ tag: 'veg', n: 3, cut: 1, cook: 1, label: '3 vegetables, cut and cooked' }], liquid: { any: ['vegetable-stock', 'chicken-stock', 'beef-stock'], min: 150, label: 'Stock' } },
   { id: 'roast', name: 'Roast potatoes and chicken', pts: 220, how: 'Put them on the tray in the oven and close the door.', need: [{ tag: 'potato', n: 2, cook: 1, brown: 1, label: '2 potatoes, roasted' }, { tag: 'chicken', cook: 1, brown: 1, label: 'Chicken, golden' }] },
 ];
-const SWEET = new Set(['pancakes']);
+RECIPES.push(
+  { id: 'omelette', name: 'Cheese omelette', pts: 150, how: 'Beat two eggs in the bowl, pour into a buttered pan and leave it to set. Add cheese.', need: [{ tag: 'omelette', cook: 1, label: 'Omelette' }, { tag: 'cheese', label: 'Cheese' }] },
+  { id: 'grilled-cheese', name: 'Grilled cheese', pts: 130, how: 'Cheese between two slices, butter in the pan, brown both sides.', need: [{ tag: 'bread', n: 2, brown: 1, label: '2 slices, golden' }, { tag: 'cheese', label: 'Cheese, melting' }] },
+  { id: 'cake', name: 'Cake', pts: 240, how: 'Flour, sugar, egg, butter and baking powder. Stir, then bake in the bowl.', need: [{ tag: 'cake', cook: 1, label: 'Cake, baked through' }, { tag: 'fruit', label: 'Fruit on top' }] },
+  { id: 'pizza', name: 'Pizza', pts: 240, how: 'Flour, water and yeast make dough. Top it and bake on the tray.', need: [{ tag: 'dough', cook: 1, label: 'Base, baked' }, { tag: 'cheese', label: 'Cheese' }, { tag: 'tomato', label: 'Tomato' }] },
+);
+const SWEET = new Set(['pancakes', 'cake']);
+// For anything nobody ordered: every piece should be done properly, whatever it is.
+export function freeRecipe(kitchen, plate, name) {
+  const foods = kitchen.inside(plate).filter((f) => f.kind === 'food');
+  const need = foods.map((f) => { const d = PANTRY[f.key]; return { tag: f.key, cook: !d.raw && !d.rare ? 1 : 0, label: f.name }; });
+  return { id: 'free', name, pts: 100, need };
+}
 
 export function judge(kitchen, plate, recipe) {
   const foods = kitchen.inside(plate).filter((f) => f.kind === 'food'), notes = [], rows = [];
@@ -56,7 +68,7 @@ export function judge(kitchen, plate, recipe) {
   } else if (salt > 1.5) { score *= 0.6; notes.push('Salty pancakes'); }
   if (heat > 1) { score *= 0.6; notes.push('Painfully spicy'); }
   if (season.sugar / mass > 0.25 && !SWEET.has(recipe.id)) { score *= 0.75; notes.push('Far too sweet'); }
-  const extra = foods.filter((f) => !used.has(f.id) && !PANTRY[f.key]?.tags.some((t) => t === 'herb' || t === 'veg' || t === 'cheese'));
+  const extra = recipe.id === 'free' ? [] : foods.filter((f) => !used.has(f.id) && !PANTRY[f.key]?.tags.some((t) => t === 'herb' || t === 'veg' || t === 'cheese'));
   if (extra.length) { score *= Math.max(0.5, 1 - 0.12 * extra.length); notes.push(`Nobody ordered ${extra[0].name.toLowerCase()}`); }
   if (foods.some((f) => f.a > 1.9 || f.b > 1.9)) { score *= 0.7; if (!notes.some((n) => n.includes('burnt'))) notes.push('Something is burnt'); }
   const warm = recipe.need.some((q) => q.cook || q.sear);
@@ -66,6 +78,7 @@ export function judge(kitchen, plate, recipe) {
   const unsafe = foods.find((f) => { const d = PANTRY[f.key]; return d && !d.raw && !d.rare && (d.cat === 'Meat' || d.cat === 'Seafood' || d.tags.includes('egg')) && f.core < 0.6; });
   if (unsafe) { score = Math.min(score, 0.1); notes.unshift(`Raw ${unsafe.name.toLowerCase()}. The customer is ill`); }
   if (foods.some((f) => f.raw) || (plate.raw && !unsafe)) { score = Math.min(score, 0.3); notes.unshift('Raw meat juice got on it. Wash the knife, board and plate'); }
+  if ((plate.scorch || 0) > 0.8) { score *= 0.7; notes.push('Burnt butter or sugar'); }
   const stars = score >= 0.9 ? 5 : score >= 0.75 ? 4 : score >= 0.55 ? 3 : score >= 0.3 ? 2 : score > 0.05 ? 1 : 0;
   return { score, stars, points: stars ? Math.round(recipe.pts * score) : 0, notes, rows };
 }

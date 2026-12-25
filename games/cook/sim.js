@@ -1,14 +1,17 @@
 // The kitchen itself: no drawing and no network, so it can be tested on its own.
 // Coordinates are counter units: x runs -8 (left) to 8, z runs -4.5 (back) to 4.5 (the cooks' side).
 import { PANTRY } from './pantry.js';
+import { melt, stirMix, heatMix } from './chem.js';
+export const SIZE = 1.3;                            // how big things are on the counter
 export const BOUNDS = { x: 8, z: 4.5 };
-export const BURNERS = [{ x: -3.4, z: -2.9 }, { x: -1.2, z: -2.9 }, { x: 1.0, z: -2.9 }];
+export const BURNERS = [{ x: -3.9, z: -2.9 }, { x: -1.3, z: -2.9 }, { x: 1.3, z: -2.9 }];
 export const SPOT = {
   sink: { x: -6.4, z: -2.7, r: 1.25 }, tap: { x: -6.4, z: -4.15, r: 0.55 }, oven: { x: 4.2, z: -3.0, r: 1.25 }, door: { x: 4.2, z: -1.55, r: 0.5 },
   bin: { x: 7.2, z: -3.2, r: 0.85 }, serve: { x: 6.1, z: 2.6, r: 1.75 }, bell: { x: 7.4, z: 0.55, r: 0.55 }, delivery: { x: -6.5, z: 2.6, r: 1.4 },
 };
 export const KNOBS = [...BURNERS.map((b, i) => ({ x: b.x, z: -0.5, r: 0.45, i })), { x: 5.55, z: -1.55, r: 0.45, i: 3 }];
-const R = { pan: 0.95, pot: 0.95, bowl: 0.85, plate: 0.85, tray: 1.05, colander: 0.8, board: 1.15 };
+const R = { pan: 1.22, pot: 1.15, bowl: 1.05, plate: 1.02, tray: 1.3, colander: 1, board: 1.4 };
+const CITRUS = new Set(['lemon', 'lime', 'orange', 'grapefruit']);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const TASTES = ['salt', 'sugar', 'sour', 'heat', 'umami', 'fat'];
@@ -18,7 +21,7 @@ export const liquidMass = (v) => Object.values(v.liquid || {}).reduce((a, b) => 
 export const oilMass = (v) => Object.entries(v.liquid || {}).reduce((a, [k, g]) => a + (PANTRY[k] && PANTRY[k].oil ? g : 0), 0);
 
 // What boils: not oil, batter or anything dry.
-export const waterMass = (v) => Object.entries(v.liquid || {}).reduce((a, [k, g]) => { const d = PANTRY[k]; return a + (!d || d.oil || d.shape === 'bag' || k === 'melted-butter' ? 0 : g); }, 0);
+export const waterMass = (v) => Object.entries(v.liquid || {}).reduce((a, [k, g]) => { const d = PANTRY[k]; return a + (!d || d.oil || d.made || d.shape === 'bag' ? 0 : g); }, 0);
 export class Kitchen {
   constructor() { this.items = new Map(); this.hands = new Map(); this.next = 1; this.knob = [0, 0, 0, 0]; this.water = false; this.doorOpen = false; this.events = []; this.spills = []; this.time = 0; this.mishaps = 0; this.setOut(); }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -27,19 +30,18 @@ export class Kitchen {
   // ---- things ----
   add(o) { o.id = this.next++; o.held = null; o.in = o.in ?? null; this.items.set(o.id, o); return o; }
   vessel(type, x, z) { return this.add({ kind: 'vessel', type, name: { pan: 'Frying pan', pot: 'Pot', bowl: 'Bowl', plate: 'Plate', tray: 'Baking tray', colander: 'Colander', board: 'Board' }[type], x, z, r: R[type], liquid: {}, season: zero(), temp: 20, mixed: 0, raw: false, fire: 0, hot: 0, lid: false }); }
-  tool(type, x, z) { return this.add({ kind: 'tool', type, name: { knife: 'Knife', spatula: 'Spatula', spoon: 'Wooden spoon', lid: 'Lid' }[type], x, z, r: type === 'lid' ? 0.9 : 0.5, raw: false }); }
+  tool(type, x, z) { return this.add({ kind: 'tool', type, name: { knife: 'Knife', spatula: 'Spatula', spoon: 'Wooden spoon', lid: 'Lid' }[type], x, z, r: type === 'lid' ? 1.15 : 0.6, raw: false }); }
   make(key, x, z) {
     const d = PANTRY[key]; if (!d) return null;
-    if (d.kind === 'pour') return this.add({ kind: 'pour', key, name: d.name, x, z, r: 0.42 });
-    return this.add({ kind: 'food', key, name: d.name, x, z, r: clamp(0.22 + Math.cbrt(d.g) * 0.055, 0.3, 0.95), mass: d.g, core: 0, a: 0, b: 0, down: 'a', cut: 0, temp: d.cat === 'Dairy & eggs' || d.cat === 'Meat' ? 6 : 18, season: zero(), raw: false, cracked: false, shells: false, stirred: 0 });
+    if (d.kind === 'pour') return this.add({ kind: 'pour', key, name: d.name, x, z, r: 0.55 });
+    return this.add({ kind: 'food', key, name: d.name, x, z, r: clamp(0.22 + Math.cbrt(d.g) * 0.055, 0.3, 0.95) * 1.2, mass: d.g, core: 0, a: 0, b: 0, down: 'a', cut: 0, temp: d.cat === 'Dairy & eggs' || d.cat === 'Meat' ? 6 : 18, season: zero(), raw: false, cracked: false, shells: false, stirred: 0 });
   }
   setOut() {
-    this.vessel('board', -1.9, 1.0); this.vessel('board', 1.3, 1.0);
-    this.vessel('pan', -3.4, -2.9); this.vessel('pan', -6.7, -0.4); this.vessel('pot', 1.0, -2.9); this.vessel('tray', 4.0, 0.2); this.vessel('bowl', -4.3, 0.4); this.vessel('colander', -4.5, -1.0);
-    for (const x of [3.6, 5.3]) this.vessel('plate', x, 2.9);
-    this.vessel('plate', 6.9, 2.6);
-    this.tool('knife', -0.3, 2.7); this.tool('knife', 0.5, 2.7); this.tool('spatula', 1.5, 2.8); this.tool('spoon', 2.3, 2.8); this.tool('lid', 2.6, -1.4);
-    this.make('salt', -3.9, 2.9); this.make('black-pepper', -3.0, 2.9); this.make('olive-oil', -2.1, 2.9); this.make('butter', -1.2, 3.6);
+    this.vessel('board', -2.0, 1.1); this.vessel('board', 1.1, 1.1);
+    this.vessel('pan', -3.9, -2.9); this.vessel('pan', -6.7, -0.55); this.vessel('pot', 1.3, -2.9); this.vessel('tray', 3.9, 0.1); this.vessel('bowl', -4.2, 1.3); this.vessel('colander', -4.9, -0.7);
+    for (const x of [3.1, 5.2, 7.2]) this.vessel('plate', x, x === 3.1 ? 3.3 : 2.8);
+    this.tool('knife', -0.9, 3.2); this.tool('knife', 0, 3.2); this.tool('spatula', 0.9, 3.3); this.tool('spoon', 1.8, 3.3); this.tool('lid', 2.7, -1.3);
+    this.make('salt', -4.2, 3.2); this.make('black-pepper', -3.2, 3.2); this.make('olive-oil', -2.2, 3.2); this.make('butter', -1.6, 3.9);
   }
   // Fetch from the pantry. It lands in the delivery crate, where someone has to pick it up.
   fetch(key) {
@@ -78,19 +80,19 @@ export class Kitchen {
     const at = [];
     for (const o of this.items.values()) {
       if (o.held != null) continue;
-      let d = dist(o, h), reach = o.r + 0.15;
-      if (o.type === 'pan') { const handle = Math.hypot(h.x - o.x, h.z - o.z - o.r - 0.35); if (handle < 0.55) d = Math.min(d, handle); reach = o.r + 0.1; }
-      if (d > reach && !(o.type === 'pan' && d < 0.55)) continue;
-      // Food in a pan or bowl is taken from the middle. Take the vessel by its rim or handle.
-      const holder = o.in != null && this.items.get(o.in);
-      if (holder && holder.type !== 'board' && dist(h, holder) > holder.r * 0.65) continue;
-      const rank = o.kind === 'food' || o.kind === 'pour' ? (o.in != null ? 0 : 1) : o.kind === 'tool' ? 1 : o.type === 'board' ? 4 : 3;
-      at.push({ o, k: rank * 10 + d });
+      const d = dist(o, h);
+      if (o.kind !== 'vessel') { if (d < o.r + 0.35) at.push({ o, k: (o.kind === 'tool' ? -0.02 : o.in != null ? 0 : 1) * 10 + d }); continue; }
+      if (o.type === 'pan') { const handle = Math.hypot(h.x - o.x, (h.z - o.z - o.r - 0.45) * 0.8); if (handle < 0.65) { at.push({ o, k: -20 + handle }); continue; } }
+      if (d < o.r + 0.2) at.push({ o, k: (o.type === 'board' ? 4 : 3) * 10 + d });
+    }
+    // Over the rim of a pot, bowl or plate, and not right on top of any food, means the dish itself.
+    for (const c of at) if (c.o.kind === 'vessel' && c.o.type !== 'pan' && c.o.type !== 'board') {
+      const d = dist(c.o, h); if (d > c.o.r * 0.78 && !at.some((f) => f.o.kind !== 'vessel' && dist(f.o, h) < f.o.r * 0.8)) c.k = -10 + d;
     }
     return at.sort((a, b) => a.k - b.k)[0]?.o || null;
   }
   grip(seat, on) {
-    const h = this.hand(seat); if (h.stun > 0 || h.grip === on) return; h.grip = on;
+    const h = this.hand(seat); if (h.stun > 0 || h.grip === on) return; h.grip = on; h.act = false;
     if (!on) return this.release(h);
     const k = KNOBS.find((s) => dist(s, h) < s.r);
     if (k) { h.turn = k.i; return this.emit('knob', { seat, i: k.i }); }
@@ -108,7 +110,7 @@ export class Kitchen {
     this.emit('grab', { seat, name: o.name });
   }
   release(h) {
-    h.grip = false; h.turn = null; h.helping = null;
+    h.grip = false; h.turn = null; h.helping = null; h.act = false;
     const o = h.holding && this.items.get(h.holding); h.holding = null; if (!o) return;
     o.held = null;
     if (dist(o, SPOT.bin) < SPOT.bin.r) {
@@ -121,9 +123,9 @@ export class Kitchen {
     this.emit('put', { seat: h.seat });
   }
   // Put a thing into whatever it was let go over.
-  settle(o) {
+  settle(o, from) {
     let best = null;
-    for (const v of this.items.values()) if (isVessel(v) && dist(v, o) < v.r && (o.kind === 'food' || v.type === 'board') && (!best || (best.type === 'board' && v.type !== 'board') || dist(v, o) < dist(best, o))) best = v;
+    for (const v of this.items.values()) if (isVessel(v) && v !== from && dist(v, o) < v.r && (o.kind === 'food' || v.type === 'board') && (!best || (best.type === 'board' && v.type !== 'board') || dist(v, o) < dist(best, o))) best = v;
     if (!best || o.kind !== 'food') { o.in = null; return; }
     o.in = best.id; const d = dist(best, o), max = Math.max(0, best.r - o.r * 0.6); if (d > max) { o.x = best.x + (o.x - best.x) / d * max; o.z = best.z + (o.z - best.z) / d * max; } o.ox = o.x - best.x; o.oz = o.z - best.z;
     if (o.raw && !PANTRY[o.key].raw) best.raw = true;
@@ -132,11 +134,53 @@ export class Kitchen {
   }
   takeShare(v, o) {
     const solids = this.inside(v).filter((c) => c.kind === 'food'), total = solids.reduce((a, c) => a + c.mass, 0) || 1, k = o.mass / total;
+    if ((v.scorch || 0) > (o.scorch || 0)) o.scorch = v.scorch;
+    if (v.grated) { o.grated = (o.grated || 0) + v.grated * k; o.mass += v.grated * k; v.grated *= 1 - k; }
     for (const t of TASTES) { const s = v.season[t] * k; o.season[t] += s; v.season[t] -= s; }
   }
   hurt(h, why) { this.release(h); h.stun = 2.5; this.mishaps++; this.emit('ouch', { seat: h.seat, why }); }
 
   // ---- movements ----
+  // What the action button does with the thing in this hand.
+  actionFor(o) {
+    if (!o) return '';
+    if (o.type === 'knife') return 'Chop';
+    if (o.type === 'spoon') return 'Stir';
+    if (o.type === 'spatula') return 'Flip';
+    if (o.type === 'pan') return 'Toss';
+    if (o.kind === 'vessel') return o.type === 'pot' || o.type === 'bowl' || o.type === 'colander' ? 'Pour' : '';
+    if (o.kind === 'pour') return PANTRY[o.key].shape === 'shaker' ? 'Shake' : 'Pour';
+    if (o.kind !== 'food') return '';
+    const d = PANTRY[o.key];
+    if (d.shape === 'egg') return o.cracked ? '' : 'Crack';
+    if (CITRUS.has(o.key)) return 'Squeeze';
+    if (d.tags.includes('cheese')) return 'Grate';
+    return '';
+  }
+  // The action button. Pouring and stirring carry on while it is held, chopping repeats.
+  act(seat, on) {
+    const h = this.hand(seat); h.act = !!on && h.stun <= 0; h.again = 0;
+    if (h.act) this.doAct(h);
+  }
+  doAct(h) {
+    const o = h.holding && this.items.get(h.holding); if (!o) return;
+    const what = this.actionFor(o);
+    if (what === 'Chop') { h.again = 0.4; return this.chop(h, o); }
+    if (what === 'Shake') { h.again = 0.3; return this.shake(o, 0.3); }
+    if (what === 'Crack') return this.crack(h, o, 0.5);
+    if (what === 'Flip' || what === 'Toss') { h.again = 1; return this.flick(h.seat, 1, 0.5); }
+    if (what === 'Squeeze') { h.again = 0.5; return this.squeeze(o); }
+    if (what === 'Grate') { h.again = 0.35; return this.grate(o); }
+  }
+  squeeze(f) { if (f.mass < 25) return this.emit('tock', {}); f.mass -= 15; this.put(f, { key: f.key === 'orange' ? 'orange-juice' : f.key === 'lime' ? 'lime-juice' : 'lemon-juice' }, 12); this.emit('shake', { id: f.id }); }
+  grate(f) {
+    const g = Math.min(f.mass, 6); f.mass -= g;
+    let v = null; for (const p of this.items.values()) if (isVessel(p) && p.type !== 'board' && dist(p, f) < p.r + 0.2 && (!v || dist(p, f) < dist(v, f))) v = p;
+    const under = v ? this.inside(v).find((c) => c.kind === 'food') : this.foodNear(f, f);
+    if (under) { under.grated = (under.grated || 0) + g; under.cheese = f.key; under.mass += g; under.season.salt += (PANTRY[f.key].salt || 0) * g / PANTRY[f.key].g; } else if (v) v.grated = (v.grated || 0) + g; else this.spill(f, PANTRY[f.key], g);
+    if (f.mass <= 0) this.remove(f.id);
+    this.emit('shake', { id: f.id });
+  }
   flick(seat, dir, power) {
     const h = this.hand(seat); if (h.stun > 0) return;
     const o = h.holding && this.items.get(h.holding); if (!o) return;
@@ -148,33 +192,35 @@ export class Kitchen {
     }
     if (o.type === 'pan' && o.fire <= 0) {                                  // toss
       const all = this.inside(o); for (const c of all) c.down = c.down === 'a' ? 'b' : 'a';
-      if (power > 0.85 && all.length) { const c = all[0]; this.takeShare(o, c); c.in = null; c.x = clamp(o.x + 1.4, -8, 8); c.z = clamp(o.z + 0.8, -4.5, 4.5); this.emit('splat', { name: c.name }); }
+      if (power > 0.85 && all.length) { const c = all[0]; this.takeShare(o, c); c.in = null; c.x = clamp(o.x + 1.8, -8, 8); c.z = clamp(o.z + 1, -4.5, 4.5); this.emit('splat', { name: c.name }); }
       return this.emit('toss', { id: o.id });
     }
-    if (o.type === 'spatula') { const f = this.foodNear(o, o); if (f) { f.down = f.down === 'a' ? 'b' : 'a'; this.emit('flip', { id: f.id }); } }
+    if (o.type === 'spatula') { const f = this.foodNear(o, o, 0.8); if (f) { f.down = f.down === 'a' ? 'b' : 'a'; f.flipped = (f.flipped || 0) + 1; this.emit('flip', { id: f.id }); } }
   }
-  foodNear(p, except) { return [...this.items.values()].filter((f) => f !== except && f.kind === 'food' && dist(f, p) < f.r + 0.4).sort((a, b) => dist(a, p) - dist(b, p))[0] || null; }
+  foodNear(p, except, extra = 0.4) { return [...this.items.values()].filter((f) => f !== except && f.kind === 'food' && dist(f, p) < f.r + extra).sort((a, b) => dist(a, p) - dist(b, p))[0] || null; }
   chop(h, knife) {
-    const f = this.foodNear(knife, knife);
-    const fingers = [...this.hands.values()].find((k) => k !== h && dist(k, knife) < 0.4 && !k.holding);
+    // The blade reaches out ahead of the hand, so look under both.
+    const f = this.foodNear(knife, knife, 0.7) || this.foodNear({ x: knife.x, z: knife.z - 0.9 }, knife, 0.5);
+    const fingers = [...this.hands.values()].find((k) => k !== h && dist(k, knife) < 0.3 && !k.holding);
     if (!f) { if (fingers) return this.hurt(fingers, 'Watch the fingers!'); return this.emit('tock', {}); }
     const d = PANTRY[f.key];
-    if (d.shape === 'egg') return this.crack(f.held != null ? this.hands.get(f.held) : h, f, 0.5);
+    if (d.shape === 'egg') return f.cracked ? this.emit('tock', {}) : this.crack(f.held != null ? this.hands.get(f.held) : h, f, 0.5);
     if (f.cut >= 3) return this.emit('tock', {});
-    f.cut++; f.core *= 1; if (!d.raw && (d.cat === 'Meat' || d.cat === 'Seafood') && f.core < 0.7) knife.raw = true;
+    f.cut++; if (!d.raw && (d.cat === 'Meat' || d.cat === 'Seafood') && f.core < 0.7) knife.raw = true;
     if (knife.raw && d.raw) f.raw = true;
     const board = f.in != null && this.items.get(f.in);
     if (board && board.type === 'board') { if (knife.raw) board.raw = true; if (board.raw && d.raw) f.raw = true; }
     this.emit('chop', { id: f.id, cut: f.cut });
-    // Round things roll off unless another hand holds them still.
-    if (f.held == null && (d.shape === 'ball' || d.shape === 'long') && f.cut === 1) { f.x = clamp(f.x + (f.id % 2 ? 0.8 : -0.8), -8, 8); f.z = clamp(f.z + 0.3, -4.5, 4.5); this.settle(f); this.emit('roll', { name: f.name }); }
+    // Round things wobble away a little unless another hand holds them still.
+    if (f.held == null && (!board || board.type === 'board') && (d.shape === 'ball' || d.shape === 'long') && f.cut === 1) { f.x = clamp(f.x + (f.id % 2 ? 0.45 : -0.45), -8, 8); this.settle(f); this.emit('roll', { name: f.name }); }
   }
   crack(h, egg, power) {
-    let v = null; for (const p of this.items.values()) if (isVessel(p) && p.type !== 'board' && dist(p, egg) < p.r && (!v || dist(p, egg) < dist(v, egg))) v = p;
-    if (egg.cracked || (!v && power < 0.5)) return this.emit('tock', {});          // a gentle nod in mid-air is not a mistake worth an egg
-    egg.cracked = true; egg.shells = power > 0.8; if (egg.held != null) { const k = this.hands.get(egg.held); if (k) { k.holding = null; k.grip = false; } egg.held = null; }
-    egg.in = v ? v.id : null; if (v) { egg.ox = egg.x - v.x; egg.oz = egg.z - v.z; egg.raw = false; } else { this.spills.push({ x: egg.x, z: egg.z, color: '#f4d060', r: 0.6, t: 25 }); this.remove(egg.id); this.mishaps++; }
-    this.emit('crack', { shells: egg.shells, missed: !v });
+    let v = null; for (const p of this.items.values()) if (isVessel(p) && p.type !== 'board' && dist(p, egg) < p.r + 0.55 && (!v || dist(p, egg) < dist(v, egg))) v = p;
+    if (egg.cracked) return;
+    if (!v) return this.emit('noegg', { seat: h && h.seat });          // nowhere to put it, so keep hold of it
+    egg.cracked = true; egg.shells = power > 0.9; if (egg.held != null) { const k = this.hands.get(egg.held); if (k) { k.holding = null; k.grip = false; k.act = false; } egg.held = null; }
+    egg.in = v.id; const d = dist(v, egg), max = v.r * 0.45; if (d > max) { egg.x = v.x + (egg.x - v.x) / d * max; egg.z = v.z + (egg.z - v.z) / d * max; } egg.ox = egg.x - v.x; egg.oz = egg.z - v.z; egg.raw = false;
+    this.emit('crack', { shells: egg.shells });
   }
   shake(o, power) { const d = PANTRY[o.key]; this.put(o, o, d.powder ? d.rate * (0.14 + power * 0.14) : d.rate * 0.12); this.emit('shake', { id: o.id }); }
 
@@ -212,27 +258,22 @@ export class Kitchen {
     v.spill = (v.spill || 0) - dt;
     if (amount > 0.45 && v.spill <= 0) {
       const c = this.inside(v)[0]; if (!c) return; v.spill = 0.22;
-      this.takeShare(v, c); c.in = null; c.x = v.x + (c.id % 3 - 1) * 0.25; c.z = v.z + (c.id % 2 ? 0.2 : -0.2); this.settle(c);
+      this.takeShare(v, c); c.in = null; c.x = v.x + (c.id % 3 - 1) * 0.25; c.z = v.z + (c.id % 2 ? 0.2 : -0.2); this.settle(c, v);
     }
   }
   stir(tool, moved) {
     if (moved <= 0) return;
     for (const v of this.items.values()) {
       if (!isVessel(v) || v.type === 'board' || v.type === 'plate' || dist(v, tool) > v.r) continue;
-      v.mixed = Math.min(4, v.mixed + moved * 0.25);
+      v.mixed = Math.min(6, v.mixed + moved * 0.25); v.stirAt = this.time;
       for (const c of this.inside(v)) { c.stirred = Math.min(4, c.stirred + moved * 0.25); const m = (c.a + c.b) / 2, k = Math.min(1, moved * 0.3); c.a += (m - c.a) * k; c.b += (m - c.b) * k; if (moved > 0.2 && (c.stirred * 3 | 0) % 2) c.down = c.down === 'a' ? 'b' : 'a'; }
-      if (v.mixed > 1.2) this.combine(v);
+      stirMix(this, v);
       return;
     }
   }
-  // Flour plus something wet, well stirred, is batter.
-  combine(v) {
-    const flour = (v.liquid.flour || 0) + (v.liquid['bread-flour'] || 0), eggs = this.inside(v).filter((c) => c.cracked && PANTRY[c.key].tags.includes('egg'));
-    const wet = ['milk', 'water', 'buttermilk', 'coconut-milk'].reduce((a, k) => a + (v.liquid[k] || 0), 0);
-    if (flour < 40 || wet + eggs.length * 55 < 50) return;
-    let g = 0; for (const [k, m] of Object.entries(v.liquid)) { g += m; delete v.liquid[k]; }
-    for (const e of eggs) { g += e.mass; if (e.shells) v.shells = true; this.remove(e.id); }
-    v.liquid.batter = g; this.emit('batter', {});
+  // A new thing made out of what was in a dish.
+  create(key, v, grams, extra) {
+    const o = this.make(key, v.x, v.z); o.mass = grams; o.r = clamp(0.3 + Math.cbrt(grams) * 0.075, 0.4, 1.1); o.in = v.id; o.ox = o.oz = 0; o.temp = v.temp > 60 ? 70 : 18; return Object.assign(o, extra);
   }
 
   // ---- time ----
@@ -241,7 +282,14 @@ export class Kitchen {
     for (const h of this.hands.values()) {
       if (h.stun > 0) h.stun -= dt;
       const o = h.holding && this.items.get(h.holding); if (!o || h.stun > 0) continue;
-      const tilt = Math.abs(h.roll); o.tilt = h.roll; o.pouring = 0;
+      o.pouring = 0; let roll = h.roll;
+      if (h.act) {
+        const what = this.actionFor(o);
+        if (what === 'Pour') roll = 105;
+        else if (what === 'Stir') { const k = this.time * 11; o.x = h.x + Math.cos(k) * 0.3; o.z = h.z + Math.sin(k) * 0.3; this.stir(o, dt * 3.3); }
+        else if (h.again > 0 && (h.again -= dt) <= 0) this.doAct(h);
+      }
+      const tilt = Math.abs(roll); o.tilt = roll;
       if (tilt > 40) {
         const k = clamp((tilt - 40) / 85, 0.08, 1);
         if (o.kind === 'pour') { this.put(o, o, PANTRY[o.key].rate * k * dt); o.pouring = k; }
@@ -257,7 +305,8 @@ export class Kitchen {
     }
     const lids = [...this.items.values()].filter((o) => o.type === 'lid' && o.held == null);
     for (const v of this.items.values()) if (isVessel(v)) this.heat(v, dt, lids.find((l) => dist(l, v) < 0.5));
-    for (const f of this.items.values()) if (f.kind === 'food') this.cook(f, dt);
+    for (const f of [...this.items.values()]) if (f.kind === 'food') { this.cook(f, dt); melt(this, f, dt); }
+    for (const v of [...this.items.values()]) if (isVessel(v)) heatMix(this, v, dt);
     for (const s of this.spills) s.t -= dt; this.spills = this.spills.filter((s) => s.t > 0);
   }
   heat(v, dt, lid) {
@@ -274,18 +323,12 @@ export class Kitchen {
     if (v.hot > 7 && !v.fire && !lid) { v.fire = 1; this.mishaps++; this.emit('fire', {}); }
     if (v.fire > 0 && lid) { v.fire -= dt * 1.5; if (v.fire <= 0) { v.fire = 0; v.hot = 0; this.emit('out', {}); } }
     if (v.fire > 0) { v.temp = Math.max(v.temp, 280); for (const c of this.inside(v)) { c.a += dt * 0.12 * v.fire; c.b += dt * 0.12 * v.fire; } }
-    // Batter poured into a hot pan sets into a pancake.
-    if (v.type === 'pan' && v.held == null && v.temp > 110 && (v.liquid.batter || 0) > 40 && !this.inside(v).some((c) => c.key === 'pancake')) {
-      const g = Math.min(v.liquid.batter, 120); v.liquid.batter -= g; if (v.liquid.batter < 1) delete v.liquid.batter;
-      this.add({ kind: 'food', key: 'pancake', name: 'Pancake', x: v.x, z: v.z, ox: 0, oz: 0, r: clamp(0.3 + g / 260, 0.35, 0.8), mass: g, core: 0, a: 0, b: 0, down: 'a', cut: 0, temp: 20, season: zero(), raw: false, stirred: 0, in: v.id, shells: !!v.shells });
-      this.emit('sizzle', {});
-    }
   }
   cook(f, dt) {
     const d = PANTRY[f.key], v = f.in != null && this.items.get(f.in);
     const temp = v ? v.temp : 20;
     f.temp += (Math.min(temp, 100) - f.temp) * Math.min(1, (temp > 60 ? 0.08 : 0.008) * dt);
-    if (!v || temp < 80) return;
+    if (!v || temp < 80 || (d.melt && !v.oven)) return;
     const water = waterMass(v), thick = [1, 1.35, 1.8, 2.3][f.cut], need = d.cook * 1.4;
     const power = clamp((temp - 80) / 100, 0, 2);                       // 1 at a medium-hot 180 degrees
     if (water > 100) {                                              // boiling and simmering never brown, but salty water seasons
@@ -296,12 +339,16 @@ export class Kitchen {
     if (v.oven) { f.core += dt * thick * power / need / 1.2; f.a += dt * power * 0.6 / need; f.b = f.a; return; }
     const oiled = oilMass(v) > 3 || (d.fat || 0) > 5 || d.cat === 'Meat';
     f.core += dt * thick * power / need * (v.lid ? 1.25 : 1);
-    f[f.down] += dt * power * power * (oiled ? 0.6 : 1) / need * (f.core > 1.2 ? 1.3 : 1);
-    if (d.melt && f.core > 1) { v.liquid['melted-butter'] = (v.liquid['melted-butter'] || 0) + (f.key === 'butter' ? f.mass : 0); if (f.key === 'butter') this.remove(f.id); }
+    // Plenty of hot oil fries the whole outside at once.
+    if (oilMass(v) > 130 && temp > 140) { f.a += dt * power * 0.6 / need; f.b = f.a; f.fried = true; f.core += dt * thick * power / need * 0.5; return; }
+    f[f.down] += dt * power * power * (oiled ? 0.6 : 1) / need * (f.core > 1.2 ? 1.3 : 1) * (f.key === 'garlic' ? 1.8 : 1);
   }
   // Words for the state of a piece of food.
   state(f) {
     const d = PANTRY[f.key] || { raw: 0 }, hi = Math.max(f.a, f.b);
+    if (d.melt && f.mass < d.g * 0.95) return 'melting';
+    if (d.made && d.shape === 'mound' && d.raw && hi < 0.4) return 'ready';
+    if (f.melted > 0.6 && hi < 1.35) return 'melted';
     if (hi > 1.9) return 'burnt';
     if (hi > 1.35) return 'charred';
     if (d.cat === 'Bread & dough' && d.raw) return (f.a + f.b) / 2 >= 0.22 || hi >= 0.4 ? 'toasted' : 'soft';
