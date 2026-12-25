@@ -10,5 +10,9 @@ window.GAMES = [
   { id: 'cook', name: 'Kitchen', max: 4, blurb: 'Co-op cooking. Each phone is one hand, and burnt or oversalted food goes back.', move: 'Point to move, hold to grip, twist to pour', pad: 'pad.html' },
   { id: 'jenga', name: 'Jenga', max: 4, blurb: 'Poke, pinch and pull real blocks. Steady hands, or it all comes down.', move: 'Point to move, slide to reach, hold to grab', pad: 'pad.html' },
   { id: 'connect4', name: 'Connect 4', max: 2, blurb: 'Pick up the counters and drop four in a row. Alone, beat the computer.', move: 'Point to move, hold to pinch, let go to drop', pad: 'pad.html' },
+  { id: 'archery', name: 'Archery duel', max: 4, blurb: 'Draw, hold steady, let go. Wind and a tiring arm push you off.', move: 'Point to aim, hold to draw, let go to shoot', pad: 'pad.html' },
+  { id: 'darts', name: 'Darts', max: 4, blurb: '501. Settle on your spot and flick.', move: 'Point to aim, hold, flick forward', pad: 'pad.html' },
+  { id: 'sword', name: 'Sword clash', max: 2, blurb: 'Strike, and swing with the arrow to parry. Alone, fight the knight.', move: 'Your phone is the sword', pad: 'pad.html' },
+  { id: 'derby', name: 'Home run derby', max: 4, blurb: 'Time your swing while friends run to catch it.', move: 'Your phone is the bat', pad: 'pad.html' },
 ];
 window.SEAT_COLORS = ['#ff5a36', '#2f7bff', '#ffc21a', '#19b56b'];
