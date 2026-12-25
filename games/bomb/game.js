@@ -1,10 +1,10 @@
 import { THREE, $, stage, mat, mesh, connect, slots, color, nameOf, flash, sound, el } from '../../shared/kit.js';
-import { overhead, decal, words, tableHand, table } from '../../shared/tabletop.js';
+import { overhead, decal, words, tableHand, room } from '../../shared/tabletop.js';
 import { makeBomb, Cutter, grip, step, target, pages, manual, COLOURS, WIRE_Z, wireX, keyAt, DIAL } from './sim.js';
 
-const S = stage({ sky: ['#10141f', '#2a3145'], sun: [-7, 24, 10], sunPower: 2, ambient: 1.6, shadow: 13, far: 150 }), { scene, camera } = S;
-overhead(camera, 15.5, 10, 0.1);
-table(scene, 40, 30, '#3a4258');
+const S = stage({ sky: null, ambient: 1.9, sun: [-5, 14, 7], sunPower: 2, shadow: 12, far: 90 }), { scene, camera } = S;
+overhead(camera, 15, 9.4, -0.3);
+room(scene, { far: -4.2, near: 5 });
 const TOP = 0.9;
 mesh(new THREE.BoxGeometry(13.8, TOP, 6.6), mat('#5d6b4a', { roughness: 0.5 }), 0, TOP / 2, 0.1, scene);
 const panel = (x, name) => { mesh(new THREE.BoxGeometry(4.3, 0.1, 6), '#2c3026', x, TOP, 0.1, scene); return decal(4.2, 0.6, (g, W, H) => words(g, name, W / 2, H / 2, 34, '#fff'), scene, x, TOP + 0.07, -2.55); };
@@ -71,7 +71,7 @@ function start() {
   // the cutters pass along after every bomb
   cutterSlot = cutterSlot == null || !here.includes(cutterSlot) ? here[0] : here[(here.indexOf(cutterSlot) + 1) % here.length];
   bomb = makeBomb(level); cutter = new Cutter(); phase = 'play'; text = '';
-  hand.hand.g.traverse((o) => { if (o.material && o.geometry.type === 'CapsuleGeometry' && o.geometry.parameters.radius > 0.27) o.material.color.set(color(cutterSlot)); });
+  hand.color(color(cutterSlot));
   hand.show(true); $('setup').hidden = true; build(); hud(); clock(); tellAll();
   flash(`Bomb ${level}`, `${nameOf(cutterSlot)} cuts. Go!`, 2);
 }
@@ -132,6 +132,7 @@ function frame(dt) {
     }
   }
   hand.set(dt, cutter.x, TOP + 0.45, cutter.z, cutter.r, cutter.grip, cutter.progress());
+  hand.label(camera, nameOf(cutterSlot), 'cutters');
 }
 S.run(frame); lobby();
 window.bombTest = { get bomb() { return bomb; }, get cutter() { return cutter; }, get cutterSlot() { return cutterSlot; }, get phase() { return phase; }, start, set level(v) { level = v; } };

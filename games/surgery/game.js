@@ -1,10 +1,10 @@
 import { THREE, $, stage, mat, mesh, connect, slots, color, nameOf, flash, sound } from '../../shared/kit.js';
-import { overhead, decal, words, tableHand, table } from '../../shared/tabletop.js';
+import { overhead, decal, words, tableHand, room } from '../../shared/tabletop.js';
 import { makePatient, Hand, grip, step, stars, toolNear, TOOLS, TRAY_Z, BOWL, ARM } from './sim.js';
 
-const S = stage({ sky: ['#1c4a52', '#7fb8b0'], sun: [-7, 24, 10], sunPower: 1.8, ambient: 1.6, shadow: 13, far: 150 }), { scene, camera } = S;
-overhead(camera, 17, 11, 0.4);
-table(scene, 40, 30, '#3f8f8a');
+const S = stage({ sky: null, ambient: 1.9, sun: [-5, 14, 7], sunPower: 2, shadow: 12, far: 90 }), { scene, camera } = S;
+overhead(camera, 16.4, 10.6, 0.5);
+room(scene, { far: -4.2, near: 6, top: '#d5dde0', flecks: ['#c3ced2', '#e6ecee', '#aab7bd'] });
 const Y = 0.7;                                                    // the top of the patient
 const skin = mat('#f0b996', { roughness: 0.7 }), dark = mat('#3a1d14');
 const soft = (rx, ry, rz, m, x, y, z) => { const o = mesh(new THREE.SphereGeometry(1, 28, 18), m, x, y, z, body); o.scale.set(rx, ry, rz); return o; };
@@ -42,7 +42,7 @@ let P = null, hands = new Map(), view = new Map(), ills = new Map(), phase = 'se
 const unit = (p) => {
   let v = view.get(p); if (v) return v;
   v = tableHand(scene, color(p)); v.tools = {};
-  for (const t of TOOLS) { const m = toolModel(t.id); m.position.set(0, -0.2, -0.45); m.visible = false; v.hand.g.add(m); v.tools[t.id] = m; }
+  for (const t of TOOLS) { const m = toolModel(t.id); m.position.set(0, -0.2, -0.45); m.visible = false; v.wrist.add(m); v.tools[t.id] = m; }
   v.show(false); view.set(p, v); return v;
 };
 const hand = (p) => { if (!hands.has(p)) hands.set(p, new Hand(p)); return hands.get(p); };
@@ -172,6 +172,7 @@ function frame(dt, time) {
     if (h.tool) inUse.add(h.tool);
     const need = h.tool === 'clamp' ? 1 : 1.2;
     v.set(dt, h.x, toolNear(h.x, h.z) ? 0.45 : Y + 0.15, h.z, h.r || 0, h.grip, h.work / need);
+    v.label(camera, nameOf(h.p), TOOLS.find((t) => t.id === h.tool)?.name || 'empty hand');
   }
   for (const t of TOOLS) { lying[t.id].visible = !inUse.has(t.id); lying[t.id].scale.setScalar([...hands.values()].some((h) => toolNear(h.x, h.z) === t) ? 0.95 : 0.72); }
 }
