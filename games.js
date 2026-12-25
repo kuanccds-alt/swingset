@@ -2,7 +2,7 @@
 window.GAMES = [
   { id: 'golf', name: 'Golf', max: 4, blurb: 'Three holes. Tempo, plane and club face decide every shot.', move: 'Grip it like a club, swing through the ball', pad: 'pad.html' },
   { id: 'bowl', name: 'Bowling', max: 4, blurb: 'Swing underhand and straight, roll your wrist to hook.', move: 'Tap, then swing underhand', pad: 'pad.html' },
-  { id: 'fish', name: 'Fly fishing', max: 4, blurb: 'Everyone fishes one river at once. Steal the big one.', move: 'Hold, swing back, flick forward, let go', pad: 'pad.html' },
+  { id: 'fish', name: 'Fly fishing', max: 4, blurb: 'Everyone fishes one river at once. Steal the big one.', move: 'Hold, swing back, flick forward', pad: 'pad.html' },
   { id: 'flip', name: 'Bottle flip', max: 4, blurb: 'Sixty seconds. Flip it, land it, build a streak.', move: 'Flip the phone', pad: 'pad.html' },
   { id: 'pool', name: 'Pool', max: 2, blurb: '8-ball. Turn to aim, pull back to shoot.', move: 'Your phone is the cue', pad: 'phone.html' },
   { id: 'pong', name: 'Ping pong', max: 2, blurb: 'Head to head, or against the computer.', move: 'Your phone is the bat', pad: 'phone.html' },

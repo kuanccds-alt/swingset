@@ -1,6 +1,6 @@
 import { THREE, $, el, stage, mesh, mat, pin, connect, slots, color, nameOf, flash, sound, clamp, ease, seeded } from '../../shared/kit.js';
 import { River, Rival, ROUND, RISE } from './river.js';
-const S = stage({ sky: ['#3d7fb8', '#f0c48e', '#ffe6bd'], fog: ['#f3d3a4', 85, 240], sun: [-26, 30, -30], sunColor: '#ffe0ad', ambient: 1.5, sunPower: 2.3, shadow: 20, far: 400 }), { scene, camera } = S, WIDE = 26, rnd = seeded(9);
+const S = stage({ sky: ['#3d7fb8', '#f0c48e', '#ffe6bd'], fog: ['#f3d3a4', 170, 460], sun: [-26, 30, -30], sunColor: '#ffe0ad', ambient: 1.5, sunPower: 2.3, shadow: 20, far: 800 }), { scene, camera } = S, WIDE = 64, rnd = seeded(9);
 
 // ---- the valley ----
 const waterMat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, eye: { value: camera.position }, rise: { value: 0 } },
@@ -11,22 +11,22 @@ const waterMat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, eye: { 
     vec3 v = normalize(eye-w); float f = pow(1.-max(dot(n,v),0.),3.); float d = smoothstep(1.,-20.,w.z);
     vec3 c = mix(vec3(.30,.55,.42), vec3(.05,.27,.33), d); c = mix(c, vec3(.98,.80,.58), clamp(f*.7,0.,.55));
     vec3 l = normalize(vec3(-.55,.5,-.68)); float s = pow(max(dot(reflect(-l,n),v),0.),160.); c += vec3(1.,.86,.6)*s*.55; c = mix(c, c*vec3(1.15,.92,.78), rise);
-    c = mix(c, vec3(.95,.83,.64), smoothstep(85.,200.,length(eye-w))); gl_FragColor = vec4(c,1.);
+    c = mix(c, vec3(.95,.83,.64), smoothstep(170.,380.,length(eye-w))); gl_FragColor = vec4(c,1.);
   #include <colorspace_fragment>
   }` });
-const water = new THREE.Mesh(new THREE.PlaneGeometry(320, 70), waterMat); water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -33.6); scene.add(water);
-const shore = (z0, z1, col, y) => { const g = new THREE.PlaneGeometry(320, Math.abs(z1 - z0), 110, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, (rnd() - 0.5) * 0.25); g.computeVertexNormals(); const m = mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true }), 0, y, (z0 + z1) / 2, scene, false); m.rotation.x = -Math.PI / 2; };
-shore(1.2, 30, '#6d8f45', 0.28); shore(-0.2, 2.2, '#cfb27a', 0.12); shore(-68.6, -67, '#cfb27a', 0.12); shore(-200, -68, '#5f8a48', 0.35);
-const rock = mat('#8d8578', { flatShading: true }); for (let i = 0; i < 46; i++) { const far = i > 20, r = 0.18 + rnd() * 0.5, m = mesh(new THREE.DodecahedronGeometry(r, 0), rock, (rnd() - 0.5) * 70, 0.1, far ? -67.5 + rnd() : 0.1 + rnd() * 1.1, scene); m.scale.y = 0.6; m.rotation.y = rnd() * 6; }
+const water = new THREE.Mesh(new THREE.PlaneGeometry(560, 134), waterMat); water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -65.6); scene.add(water);
+const shore = (z0, z1, col, y) => { const g = new THREE.PlaneGeometry(560, Math.abs(z1 - z0), 150, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, (rnd() - 0.5) * 0.25); g.computeVertexNormals(); const m = mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true }), 0, y, (z0 + z1) / 2, scene, false); m.rotation.x = -Math.PI / 2; };
+shore(1.2, 30, '#6d8f45', 0.28); shore(-0.2, 2.2, '#cfb27a', 0.12); shore(-132.6, -131, '#cfb27a', 0.12); shore(-300, -132, '#5f8a48', 0.35);
+const rock = mat('#8d8578', { flatShading: true }); for (let i = 0; i < 46; i++) { const far = i > 20, r = 0.18 + rnd() * 0.5, m = mesh(new THREE.DodecahedronGeometry(r, 0), rock, (rnd() - 0.5) * 70, 0.1, far ? -131.5 + rnd() : 0.1 + rnd() * 1.1, scene); m.scale.y = 0.6; m.rotation.y = rnd() * 6; }
 for (let i = 0; i < 60; i++) { const h = 0.5 + rnd() * 0.7, x = (rnd() < 0.5 ? -1 : 1) * (9 + rnd() * 16), m = mesh(new THREE.ConeGeometry(0.03, h, 4), '#8a9a3f', x, 0.2 + h / 2, 0.6 + rnd() * 1.4, scene); m.rotation.z = (rnd() - 0.5) * 0.4; }
-{ const N = 150, dm = new THREE.Object3D(), t = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshStandardMaterial({ color: '#fff', flatShading: true }), N * 2), tk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 1, 5), mat('#5b4231'), N);
-  for (let i = 0; i < N; i++) { const x = (rnd() - 0.5) * 220, z = -71 - rnd() * 45, h = 5 + rnd() * 8; for (const k of [0, 1]) { dm.position.set(x, h * (0.45 + k * 0.3), z); dm.scale.set((2.1 - k * 0.7), h * 0.55, (2.1 - k * 0.7)); dm.updateMatrix(); t.setMatrixAt(i * 2 + k, dm.matrix); t.setColorAt(i * 2 + k, new THREE.Color().setHSL(rnd() < 0.22 ? 0.09 : 0.27 + rnd() * 0.06, 0.45, 0.24 + rnd() * 0.12)); } dm.position.set(x, h * 0.12, z); dm.scale.set(1, h * 0.3, 1); dm.updateMatrix(); tk.setMatrixAt(i, dm.matrix); } scene.add(t, tk); }
-for (let i = 0; i < 9; i++) { const m = mesh(new THREE.ConeGeometry(34 + rnd() * 18, 26 + rnd() * 26, 6), new THREE.MeshStandardMaterial({ color: ['#7b8fa0', '#8b97a3', '#6f879a'][i % 3], flatShading: true, fog: true }), -180 + i * 45 + rnd() * 10, 8, -150 - rnd() * 20, scene, false); m.rotation.y = rnd() * 6; }
+{ const N = 260, dm = new THREE.Object3D(), t = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshStandardMaterial({ color: '#fff', flatShading: true }), N * 2), tk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 1, 5), mat('#5b4231'), N);
+  for (let i = 0; i < N; i++) { const x = (rnd() - 0.5) * 360, z = -135 - rnd() * 60, h = 5 + rnd() * 8; for (const k of [0, 1]) { dm.position.set(x, h * (0.45 + k * 0.3), z); dm.scale.set((2.1 - k * 0.7), h * 0.55, (2.1 - k * 0.7)); dm.updateMatrix(); t.setMatrixAt(i * 2 + k, dm.matrix); t.setColorAt(i * 2 + k, new THREE.Color().setHSL(rnd() < 0.22 ? 0.09 : 0.27 + rnd() * 0.06, 0.45, 0.24 + rnd() * 0.12)); } dm.position.set(x, h * 0.12, z); dm.scale.set(1, h * 0.3, 1); dm.updateMatrix(); tk.setMatrixAt(i, dm.matrix); } scene.add(t, tk); }
+for (let i = 0; i < 9; i++) { const m = mesh(new THREE.ConeGeometry(34 + rnd() * 18, 26 + rnd() * 26, 6), new THREE.MeshStandardMaterial({ color: ['#7b8fa0', '#8b97a3', '#6f879a'][i % 3], flatShading: true, fog: true }), -300 + i * 75 + rnd() * 10, 14, -270 - rnd() * 30, scene, false); m.rotation.y = rnd() * 6; }
 
 // ---- distance floats, so you can see how far you got and what lives there ----
-const marks = [[9, 'Small'], [21, 'Medium'], [33, 'Big'], [45, 'Huge']].map(([d, name]) => {
-  for (const x of [-15, 15]) { const b = mesh(new THREE.SphereGeometry(0.32, 14, 10), '#e8502e', x, 0.14, -d, scene, false); mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), '#fff6ec', 0, 0.4, 0, b); }
-  const n = el('div', 'mark', `${d} m \u00b7 ${name}`); $('calls').append(n); return { n, at: new THREE.Vector3(-15, 0.9, -d) };
+const marks = [[10, 'Small'], [35, 'Medium'], [60, 'Big'], [90, 'Huge']].map(([d, name]) => {
+  for (const x of [-24, 24]) { const b = mesh(new THREE.SphereGeometry(0.32 + d * 0.006, 14, 10), '#e8502e', x, 0.14, -d, scene, false); mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), '#fff6ec', 0, 0.4, 0, b); }
+  const n = el('div', 'mark', `${d} m \u00b7 ${name}`); $('calls').append(n); return { n, at: new THREE.Vector3(-24, 0.9 + d * 0.01, -d) };
 });
 
 // ---- fish seen from above ----
@@ -47,13 +47,14 @@ class Angler {
     this.s = s; this.npc = npc; this.c = npc ? '#8a8f98' : color(s); this.name = npc ? 'Gus (computer)' : nameOf(s); this.a = 15; this.side = 0; this.sa = 15; this.ss = 0; this.line = 7; this.note = ''; this.noteT = 0; this.big = ''; this.bigT = 0; this.fly = null; this.strokes = 0;
     const g = (this.g = new THREE.Group()), cl = mat(this.c), wader = mat('#4d5a3f'); mesh(new THREE.CapsuleGeometry(0.19, 0.42, 6, 14), cl, 0, 1.12, 0, g); mesh(new THREE.SphereGeometry(0.135, 18, 14), '#e2ad86', 0, 1.62, 0, g); mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.03, 20), '#c9b07a', 0, 1.7, 0, g); mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.13, 18), '#c9b07a', 0, 1.77, 0, g); for (const x of [-0.1, 0.1]) mesh(new THREE.CapsuleGeometry(0.095, 0.6, 4, 10), wader, x, 0.44, 0, g); scene.add(g);
     this.rod = new THREE.Group(); mesh(new THREE.CylinderGeometry(0.008, 0.022, ROD, 8), '#2b1a10', 0, ROD / 2, 0, this.rod); mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 16), '#d8b04a', 0, -0.05, 0.07, this.rod).rotation.z = 1.57; this.arm = mesh(new THREE.CapsuleGeometry(0.055, 0.42, 4, 8), cl, 0.3, 1.24, -0.16, g); this.arm.rotation.x = -1.1; g.add(this.rod); this.rod.position.set(0.33, 1.2, -0.4);
-    this.aim = 0; this.mark = mesh(new THREE.RingGeometry(0.75, 1.1, 36), new THREE.MeshBasicMaterial({ color: this.c, transparent: true, opacity: 0.8, depthWrite: false }), 0, 0.05, 0, scene, false); this.mark.rotation.x = -Math.PI / 2; this.mark.visible = false; this.p = Array.from({ length: NODES }, () => new THREE.Vector3()); this.o = this.p.map((v) => v.clone()); this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NODES * 6), 3)); this.geo.setIndex(Array.from({ length: NODES - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat()); this.ln = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: '#fffbe0', side: THREE.DoubleSide })); this.ln.frustumCulled = false; scene.add(this.ln); this.flyM = mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshBasicMaterial({ color: this.c }), 0, 0, 0, scene, false); this.tip = new THREE.Vector3(); this.call = el('div', 'call'); $('calls').append(this.call);
+    this.aim = 0; this.mark = mesh(new THREE.RingGeometry(0.75, 1.1, 36), new THREE.MeshBasicMaterial({ color: this.c, transparent: true, opacity: 0.8, depthWrite: false }), 0, 0.05, 0, scene, false); this.mark.rotation.x = -Math.PI / 2; this.mark.visible = false; this.dots = Array.from({ length: 8 }, () => { const m = mesh(new THREE.CircleGeometry(0.13, 10), new THREE.MeshBasicMaterial({ color: this.c }), 0, 0, 0, scene, false); m.rotation.x = -Math.PI / 2; m.visible = false; return m; }); this.step = 1; this.p = Array.from({ length: NODES }, () => new THREE.Vector3()); this.o = this.p.map((v) => v.clone()); this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NODES * 6), 3)); this.geo.setIndex(Array.from({ length: NODES - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat()); this.ln = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: '#fffbe0', side: THREE.DoubleSide })); this.ln.frustumCulled = false; scene.add(this.ln); this.flyM = mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshBasicMaterial({ color: this.c }), 0, 0, 0, scene, false); this.tip = new THREE.Vector3(); this.call = el('div', 'call'); $('calls').append(this.call);
     this.board = el('div', 'b panel'); this.board.style.setProperty('--c', this.c); this.top = el('div', 'top'); this.now = el('div', 'now'); this.bar = el('div', 'bar'); this.bi = el('i'); this.bar.append(this.bi); this.st = el('div', 'stones'); this.board.append(this.top, this.now, this.bar, this.st); $('boards').append(this.board);
   }
-  drop() { scene.remove(this.g, this.ln, this.flyM, this.mark); this.call.remove(); this.board.remove(); }
+  drop() { scene.remove(this.g, this.ln, this.flyM, this.mark, ...this.dots); this.call.remove(); this.board.remove(); }
   say(t, secs = 2.5) { this.note = t; this.noteT = secs; }
   update(dt, r, time) {
     this.mark.visible = !this.npc && r.state === 'cast' && !this.shot; this.mark.position.set(r.x + Math.sin(this.aim) * 24, 0.05, -Math.cos(this.aim) * 24); this.bigT -= dt;
+    this.dots.forEach((m, i) => { const l = 3 + i * 2.7; m.visible = this.mark.visible; m.position.set(r.x + Math.sin(this.aim) * l, 0.05, -Math.cos(this.aim) * l); });
     if (this.npc && r.state === 'cast') this.a = 5 + Math.sin(time * 4.2) * 34; else if (this.npc) this.a = r.state === 'fight' ? 8 : 42;
     this.sa += (this.a - this.sa) * ease(dt, 24); this.ss += ((this.npc ? r.side : this.side) - this.ss) * ease(dt, 24); const bend = r.state === 'fight' ? r.tension * 26 : 0;
     this.g.position.set(r.x, 0.2, 0.75); this.rod.rotation.set(-(this.sa + bend) * Math.PI / 180, 0, -this.ss * Math.PI / 180); this.g.updateMatrixWorld(); this.tip.set(0, ROD, 0).applyMatrix4(this.rod.matrixWorld);
@@ -67,7 +68,7 @@ class Angler {
     }
     if (this.shot || r.fly || r.fish) for (let i = 0; i < NODES; i++) O[i].copy(P[i]);
     for (let i = 0; i < NODES; i++) { // a thin ribbon that always faces the camera, so it reads from across a room
-      const v = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(NODES - 1, i + 1)]; T1.subVectors(b, a); T2.subVectors(camera.position, v); T1.cross(T2).normalize().multiplyScalar(0.0017 * T2.length()); this.geo.attributes.position.setXYZ(i * 2, v.x - T1.x, v.y - T1.y, v.z - T1.z); this.geo.attributes.position.setXYZ(i * 2 + 1, v.x + T1.x, v.y + T1.y, v.z + T1.z); }
+      const v = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(NODES - 1, i + 1)]; T1.subVectors(b, a); T2.subVectors(camera.position, v); T1.cross(T2).normalize().multiplyScalar((this.shot ? 0.0024 : 0.0017) * T2.length()); this.geo.attributes.position.setXYZ(i * 2, v.x - T1.x, v.y - T1.y, v.z - T1.z); this.geo.attributes.position.setXYZ(i * 2 + 1, v.x + T1.x, v.y + T1.y, v.z + T1.z); }
     this.geo.attributes.position.needsUpdate = true; this.flyM.position.copy(P[NODES - 1]); this.flyM.visible = r.state !== 'fight'; if (r.fish == null && river.fish.some((f) => f.by === this.s && f.state === 'bite')) this.flyM.position.y = -0.06 + Math.sin(time * 30) * 0.06;
     this.ln.material.color.set(r.state === 'fight' && r.tension > 0.8 ? '#ff5a36' : '#fffbe0');
     this.noteT -= dt; this.top.replaceChildren(el('span', '', this.name), el('b', '', r.lb.toFixed(1) + ' lb'));
@@ -80,7 +81,7 @@ class Angler {
     else if (bite) { word = 'Strike!'; col = '#ffc21a'; }
     else if (r.state === 'fight' && !this.npc) { word = { reel: 'Reel!', left: '\u25c0 Pull left', right: 'Pull right \u25b6', yank: 'Yank!' }[r.cue]; col = r.ok ? '#5fe08a' : run ? '#ff7a5c' : '#fff'; where = T1.set(r.x, 3.5, 0.75); }
     else if (this.bigT > 0) { word = this.big; col = '#ffc21a'; }
-    this.call.textContent = word; this.call.style.color = col; if (word) pin(this.call, where, camera, -20);
+    this.call.textContent = word; this.call.style.color = col; if (word) pin(this.call, where, camera, this.shot ? 70 : -20);
     else this.call.style.visibility = 'hidden';
   }
 }
@@ -92,10 +93,11 @@ const link = connect({
     if (m.t === 'start') { if (phase !== 'play') start(); return; } const g = men.get(s), r = river.anglers.get(s); if (phase !== 'play' || !g || !r) return;
     const n = (v, a, b) => clamp(Number.isFinite(+v) ? +v : 0, a, b);
     if (m.t === 'rod') { g.a = n(m.a, -170, 170); g.side = n(m.s, -80, 80); r.rod = g.a; r.side = g.side; r.reel = n(m.r, 0, 3); }
-    else if (m.t === 'aim') { g.aim = n(m.a, -0.75, 0.75); }
+    else if (m.t === 'aim') { g.aim = n(m.a, -0.28, 0.28); }
+    else if (m.t === 'step') g.step = n(m.n, 1, 3);
     else if (m.t === 'yank') river.yank(s); else if (m.t === 'twitch') { river.twitch(s); if (r.fly) ripple(r.fly.x, r.fly.d, 0.7, 1); }
     else if (m.t === 'pickup') { if (r.fly) ripple(r.fly.x, r.fly.d, 0.8, 1); river.pickUp(s); tell(s); }
-    else if (m.t === 'cast' && r.state === 'cast' && !g.shot) { const dist = n(m.dist, 4, 60), dir = n(m.dir, -0.8, 0.8), neat = n(m.neat, 0, 1); sound('whoosh', 1); g.shot = { t: 0, dist, secs: 0.7 + dist / 50, x: r.x + Math.sin(dir) * dist, d: Math.max(3, Math.cos(dir) * dist), done() { const f = river.land(s, dist, dir, neat); if (!f) return; ripple(f.x, f.d, 1.6 + dist / 20, 3); drops(f.x, f.d, 10); sound('splash', 0.4); g.big = `${dist.toFixed(0)} m!`; g.bigT = 1.8; g.say(`${dist.toFixed(0)} m cast.`, 2); tell(s); } }; }
+    else if (m.t === 'cast' && r.state === 'cast' && !g.shot) { const dist = n(m.dist, 4, 120), dir = n(m.dir, -0.28, 0.28), neat = n(m.neat, 0, 1); sound('whoosh', 1); g.shot = { t: 0, dist, secs: 0.9 + dist / 60, x: r.x + Math.sin(dir) * dist, d: Math.max(3, Math.cos(dir) * dist), done() { const f = river.land(s, dist, dir, neat); if (!f) return; ripple(f.x, f.d, 1.6 + dist / 20, 3); drops(f.x, f.d, 10); sound('splash', 0.4); g.big = `${dist.toFixed(0)} m!`; g.bigT = 1.8; g.say(`${dist.toFixed(0)} m cast.`, 2); tell(s); } }; }
     else if (m.t === 'strike') river.strike(s); else if (m.t === 'stone') river.stone(s);
   },
 });
@@ -105,6 +107,7 @@ function onRiver(type, a, f, lb) {
   if (type === 'look') g.say('A fish is coming to look.');
   if (type === 'bite') { ripple(a.fly.x, a.fly.d, 1.4); sound('bite'); send({ t: 'bite' }); }
   if (type === 'missed') { g.say('Too slow. It spat the fly out.'); send({ t: 'missed' }); }
+  if (type === 'nobite') { g.say('No takers there. Cast again. Longer casts get more bites.', 6); send({ t: 'nobite' }); }
   if (type === 'early') g.say('Too early. You pulled it away.');
   if (type === 'hooked') { drops(f.x, f.d, 14); sound('splash'); g.say(`${f.kind.name} on!`, 1.4); if (f.old) flash('Old Moses is on', `${g.name} has him`, 2.4, g.c); tell(a.s); }
   if (type === 'cue') { if (a.cue === 'yank') { jump(f.x, f.d, f.lb); sound('splash'); } send({ t: 'cue', cue: a.cue }); }
@@ -127,7 +130,17 @@ const winner = () => [...river.anglers.values()].sort((a, b) => b.lb - a.lb)[0];
 function tell(s) { const r = river.anglers.get(s); link.send(s, { t: 'state', phase, at: r ? r.state : 'cast', stones: r ? r.stones : 0, title: phase === 'over' ? (winner().s === s && winner().lb > 0 ? 'You win' : `${r ? r.lb.toFixed(1) : 0} lb`) : 'Fly fishing' }); }
 function over() { phase = 'over'; const w = winner(), g = G(w); if (men.size > 1 && !g.npc && w.lb > 0) link.win([w.s]); $('clock').hidden = true; sound('win'); sound('cheer'); flash(w.lb > 0 ? `${g.name} wins` : 'Nobody caught a thing', w.lb > 0 ? `${w.lb.toFixed(1)} lb from ${w.caught} fish, best ${w.big.toFixed(1)} lb` : '', 6, g.c); $('setup').hidden = false; $('go').textContent = 'Fish again'; slots().forEach(tell); }
 
-let beat = 0;
+let beat = 0, coached = '';
+const steps = ['Hold the button', 'Swing the phone back', 'Flick it forward'];
+function coach(humans) {
+  const rows = humans.map((g) => {
+    const r = river.anglers.get(g.s), bite = river.fish.some((f) => f.by === g.s && f.state === 'bite');
+    const text = g.shot ? 'Flying...' : bite ? 'TAP YOUR PHONE!' : r.state === 'drift' ? (r.told ? 'No bite there. Hold the button to cast again.' : 'Wait for a bite...') : r.state === 'fight' ? { reel: 'Press and hold the wheel to reel', left: '\u25c0 Tip your phone LEFT', right: 'Tip your phone RIGHT \u25b6', yank: '\u25b2 Jerk your phone up!' }[r.cue] : '';
+    return { g, text, step: text ? 0 : g.step };
+  });
+  const key = rows.map((x) => x.g.s + x.text + x.step).join('|'); if (key === coached) return; coached = key;
+  $('coach').replaceChildren(...rows.map((x) => { const row = el('div', 'row'); row.style.setProperty('--c', x.g.c); if (rows.length > 1) row.append(el('b', 'who', x.g.name)); if (x.text) row.append(el('span', 'say', x.text)); else steps.forEach((t, i) => row.append(el('span', i + 1 === x.step ? 'step on' : 'step', `${i + 1}. ${t}`))); return row; }));
+}
 const want = new THREE.Vector3(), look = new THREE.Vector3(0, 0, -9), wl = new THREE.Vector3();
 camera.position.set(0, 4.6, 9);
 S.run((dt, time) => {
@@ -140,10 +153,16 @@ S.run((dt, time) => {
   for (let i = fx.length - 1; i >= 0; i--) { const e = fx[i]; e.t += dt; const k = e.t / e.life; if (k >= 1) { scene.remove(e.m); if (e.end) e.end(); fx.splice(i, 1); } else e.f(k); }
   const n = men.size, humans = [...men.values()].filter((g) => !g.npc), solo = humans.length === 1 ? humans[0] : null;
   let far = 0, fast = 2; for (const g of humans) { const r = river.anglers.get(g.s); if (phase === 'play') far = Math.max(far, g.shot ? g.shot.d * Math.min(1, g.shot.t) : r.fish ? r.fish.d : r.fly ? r.fly.d : 0); }
-  want.set(phase === 'setup' ? -3 : 0, 5.4 + n * 0.25 + far * 0.02, Math.max(10, 8.5 + (n * 5) / camera.aspect * 0.9)); wl.set(0, phase === 'play' ? -2.3 : 0.2, phase === 'play' ? -7 - far * 0.08 : -12);
-  if (phase === 'play' && solo && solo.shot && solo.at) { const p = solo.at; want.set(p.x * 0.6, p.y + 3.2, p.z + 11); wl.set(p.x, 0.4, p.z - 5); fast = 5; }
+  want.set(phase === 'setup' ? -3 : 0, 5.4 + n * 0.25 + far * 0.08, Math.max(10, 8.5 + (n * 5) / camera.aspect * 0.9)); wl.set(0, phase === 'play' ? -2.3 : 0.2, phase === 'play' ? -7 - far * 0.45 : -12);
+  if (phase === 'play' && solo) {
+    const r = river.anglers.get(solo.s);
+    if (solo.shot && solo.at) { const p = solo.at; want.set(p.x * 0.8, p.y + 3.5, p.z + 12); wl.set(p.x, 0.4, p.z - 6); fast = 5; }
+    else if (r.state === 'drift') { want.set(r.fly.x * 0.8, 6, -r.fly.d + 14); wl.set(r.fly.x, 0, -r.fly.d); }
+    else if (r.state === 'fight' && r.fish.d > 30) { want.set(r.fish.x * 0.8, 6.5, -r.fish.d + 18); wl.set(r.fish.x, 0, -r.fish.d); fast = 3; }
+  }
   camera.position.lerp(want, ease(dt, fast)); look.lerp(wl, ease(dt, fast + 0.5)); camera.lookAt(look);
-  for (const m of marks) pin(m.n, m.at, camera); 
+  for (const m of marks) pin(m.n, m.at, camera);
+  coach(phase === 'play' ? humans : []);
   if (phase === 'play' && (beat += dt) > 0.2) { beat = 0; for (const g of humans) { const r = river.anglers.get(g.s); if (r.state === 'fight') link.send(g.s, { t: 'fight', m: Math.max(0, Math.round(r.len - 3)), T: Math.round(r.tension * 100) / 100, ok: r.ok }, true); } }
 });
 lobby();

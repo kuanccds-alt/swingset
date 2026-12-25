@@ -1,6 +1,28 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Fishing controller</title>
 <link rel="stylesheet" href="../../shared/pad.css"><style>
+#steps{display:flex;gap:8px}#steps[hidden],#guide[hidden]{display:none}
+#steps span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:8px;border:3px solid rgba(255,246,236,.25);font-weight:700;font-size:14px;opacity:.55}
+#steps b{font:900 24px/1 Big,sans-serif}#steps .on{opacity:1;background:var(--gold);color:var(--ink);border-color:var(--gold)}
+#guide{height:min(20vh,150px);flex:none}#guide svg{width:100%;height:100%}
+#guide path,#guide .tap circle{fill:none;stroke:#ffc21a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+#guide g:not(.rod){display:none}#guide .rod{transform-origin:0 36px}
+#guide[data-g=cast] .rod{animation:cast 2.4s ease-in-out infinite}#guide[data-g=cast] .ar-back,#guide[data-g=cast] .ar-fwd{display:block}
+#guide[data-g=back] .rod{animation:back 1.2s ease-in-out infinite}#guide[data-g=back] .ar-back{display:block}
+#guide[data-g=flick] .rod{animation:flick .8s ease-in infinite}#guide[data-g=flick] .ar-fwd{display:block}
+#guide[data-g=left] .rod{animation:left 1s ease-in-out infinite}#guide[data-g=left] .ar-back{display:block}
+#guide[data-g=right] .rod{animation:right 1s ease-in-out infinite}#guide[data-g=right] .ar-fwd{display:block}
+#guide[data-g=yank] .rod{animation:yank .7s ease-out infinite}#guide[data-g=yank] .ar-up{display:block}
+#guide[data-g=reel] .rod{display:none}#guide[data-g=reel] .ar-reel{display:block;animation:spin 1s linear infinite}
+#guide[data-g=tap] .tap{display:block;animation:tap .5s ease-in-out infinite}
+#guide[data-g=wait] .float{display:block;animation:bob 1.4s ease-in-out infinite}
+@keyframes cast{0%,10%{transform:rotate(0)}45%,60%{transform:rotate(-55deg)}75%,100%{transform:rotate(60deg)}}
+@keyframes back{0%{transform:rotate(0)}70%,100%{transform:rotate(-60deg)}}
+@keyframes flick{0%,20%{transform:rotate(-55deg)}60%,100%{transform:rotate(65deg)}}
+@keyframes left{0%,100%{transform:rotate(0)}50%,80%{transform:rotate(-45deg)}}
+@keyframes right{0%,100%{transform:rotate(0)}50%,80%{transform:rotate(45deg)}}
+@keyframes yank{0%{transform:translateY(20px)}45%,100%{transform:translateY(-18px) rotate(-20deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes tap{50%{transform:scale(1.25)}}@keyframes bob{50%{transform:translateY(9px)}}
 #fight{flex:1;min-height:240px;display:flex;flex-direction:column;gap:12px}
 #fight[hidden]{display:none}
 .status{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;font-weight:700;font-size:18px}
@@ -17,7 +39,13 @@
 #text{font-size:17px}
 #stone{min-height:54px;border-radius:8px;background:var(--gold);color:var(--ink);font-size:17px}
 </style></head><body>
-<main><div id="title">Fly fishing</div><p id="text"></p><div class="row" id="aims" hidden><button data-a="-1">Aim left</button><button data-a="1">Aim right</button></div><button id="main"></button>
+<main><div id="title">Fly fishing</div><p id="text"></p><div id="steps" hidden><span><b>1</b>Hold</span><span><b>2</b>Swing back</span><span><b>3</b>Flick</span></div>
+<div id="guide" hidden><svg viewBox="-100 -75 200 150" aria-hidden="true">
+<g class="rod"><rect x="-17" y="-32" width="34" height="68" rx="8" fill="#fff6ec"/><rect x="-12" y="-24" width="24" height="48" rx="3" fill="#1c0d0a"/><rect x="-7" y="-29" width="14" height="3" rx="1.5" fill="#1c0d0a"/></g>
+<g class="ar-back"><path d="M-30-48A62 62 0 0 0-70-6"/><path d="M-78-18L-70-4L-58-14"/></g><g class="ar-fwd"><path d="M30-48A62 62 0 0 1 70-6"/><path d="M58-14L70-4L78-18"/></g>
+<g class="ar-up"><path d="M58 40V-44M44-28L58-46L72-28"/></g><g class="ar-reel"><path d="M0-58A58 58 0 1 1-56-14"/><path d="M-70-24L-56-12L-44-26"/></g>
+<g class="tap"><circle r="26" cy="6"/><circle r="12" cy="6"/></g><g class="float"><circle cx="62" cy="14" r="11" fill="#ff5a36"/><path d="M34 34q14-10 28 0t28 0"/></g></svg></div>
+<div class="row" id="aims" hidden><button data-a="-1">Aim left</button><button data-a="1">Aim right</button></div><button id="main"></button>
 <div id="fight" hidden><div class="status"><span id="left"></span><i id="load"></i></div><div class="arrows"><button id="pl">&#9664;</button><div id="reel"><svg viewBox="-110 -110 220 220" aria-label="Reel: hold or circle your finger"><circle r="104" fill="#d8b04a"/><circle r="92" fill="#1c0d0a"/><g id="spin"><g fill="#d8b04a"><rect x="-8" y="-90" width="16" height="180" rx="8"/><rect x="-90" y="-8" width="180" height="16" rx="8"/></g><circle cx="0" cy="-66" r="21" fill="#fff6ec"/></g><circle r="24" fill="#d8b04a"/></svg></div><button id="pr">&#9654;</button></div></div>
 <button id="stone" hidden></button><div id="card" hidden></div></main><div id="glow"></div>
 <script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>

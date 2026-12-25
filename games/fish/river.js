@@ -2,11 +2,13 @@
 // x is along the bank, d is distance out from it (metres). Weights in pounds.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const KINDS = [                                  // the further out, the bigger the fish
-  { name: 'Brook trout', lb: [0.6, 2], d: [9, 21], n: 6, pull: 0.5 },
-  { name: 'Rainbow trout', lb: [2, 4.5], d: [21, 33], n: 5, pull: 0.72 },
-  { name: 'Brown trout', lb: [4.5, 8], d: [33, 45], n: 4, pull: 0.92 },
-  { name: 'Salmon', lb: [8, 14], d: [45, 60], n: 4, pull: 1.12 },
+  { name: 'Brook trout', lb: [0.6, 2], d: [8, 35], n: 7, pull: 0.5 },
+  { name: 'Rainbow trout', lb: [2, 4.5], d: [35, 60], n: 6, pull: 0.72 },
+  { name: 'Brown trout', lb: [4.5, 8], d: [60, 90], n: 5, pull: 0.92 },
+  { name: 'Salmon', lb: [8, 14], d: [90, 120], n: 5, pull: 1.12 },
 ];
+export const FAR = 120;
+export const chance = (dist) => 0.65 + 0.27 * clamp(dist / FAR, 0, 1);     // a long cast is a little more likely to be taken
 export const ROUND = 180, RISE = 45;
 export class River {
   constructor(width, emit, random = Math.random) { this.w = width; this.emit = emit; this.r = random; this.t = 0; this.fish = []; this.anglers = new Map(); this.moses = null; this.next = 38; this.id = 1; for (const k of KINDS) for (let i = 0; i < k.n; i++) this.spawn(k, true); }
@@ -17,7 +19,7 @@ export class River {
   // The fly lands. A poor delivery splashes down and scares whatever is near.
   land(s, dist, dir, neat) {
     const a = this.anglers.get(s); if (!a || a.state === 'fight') return null; this.pickUp(s);
-    const x = a.x + Math.sin(dir) * dist, d = Math.max(3, Math.cos(dir) * dist); a.fly = { x, d }; a.state = 'drift'; a.soak = 0; a.dist = dist;
+    const x = a.x + Math.sin(dir) * dist, d = Math.max(3, Math.cos(dir) * dist); a.fly = { x, d }; a.state = 'drift'; a.soak = 0; a.dist = dist; a.take = this.r() < chance(dist); a.told = a.twitched = false;
     if (neat < 0.45) for (const f of this.fish) if (f.state === 'swim' && Math.hypot(f.x - x, f.d - d) < 3) this.scare(f, x);
     return a.fly;
   }
@@ -36,7 +38,7 @@ export class River {
   }
   step(dt) {
     this.t += dt;
-    if (!this.moses && this.t > this.next && this.left > 25) { const k = { name: 'Old Moses', lb: [22, 22], d: [36, 48], n: 0, pull: 1.3 }; this.moses = this.spawn(k); this.moses.old = true; this.moses.stamina = this.tired ?? 1; this.moses.x = this.moses.tx = 0; this.gone = this.t + 55; this.emit('moses', null, this.moses); }
+    if (!this.moses && this.t > this.next && this.left > 25) { const k = { name: 'Old Moses', lb: [22, 22], d: [55, 85], n: 0, pull: 1.3 }; this.moses = this.spawn(k); this.moses.old = true; this.moses.stamina = this.tired ?? 1; this.moses.x = this.moses.tx = 0; this.gone = this.t + 55; this.emit('moses', null, this.moses); }
     if (this.moses && this.moses.state === 'swim' && this.t > this.gone) { this.tired = this.moses.stamina; this.fish.splice(this.fish.indexOf(this.moses), 1); this.moses = null; this.next = this.t + 25; }
     for (const f of this.fish) this.swim(f, dt);
     for (const a of this.anglers.values()) { if (a.state === 'drift') this.drift(a, dt); else if (a.state === 'fight') this.fight(a, dt); }
@@ -50,7 +52,8 @@ export class River {
     const dx = f.tx - f.x, dd = f.td - f.d, l = Math.hypot(dx, dd); if (l > 0.1) { const m = Math.min(l, sp * dt); f.x += dx / l * m; f.d += dd / l * m; const h = Math.atan2(dx, dd), e = Math.atan2(Math.sin(h - f.h), Math.cos(h - f.h)); f.h += e * Math.min(1, dt * 4); }
   }
   drift(a, dt) {
-    a.soak += dt; a.fly.x = clamp(a.fly.x + dt * 0.28, -this.w / 2 - 2, this.w / 2 + 2);                            // the current carries it downstream
+    a.soak += dt; a.fly.x += dt * 0.15;                                                            // the current carries it downstream
+    if (!a.take) { if (a.soak > 4.5 && !a.told) { a.told = true; this.emit('nobite', a); } return; }
     if (a.soak < 0.9 || this.fish.some((f) => f.by === a.s)) return;
     let best = null, bd = 9; for (const f of this.fish) { if (f.state !== 'swim' || f.fast > 0) continue; const l = Math.hypot(f.x - a.fly.x, f.d - a.fly.d); if (l < bd) { bd = l; best = f; } }
     if (!best && a.soak > 2.5) best = this.arrive(a.fly);
@@ -62,7 +65,7 @@ export class River {
     const far = this.fish.filter((f) => f.kind === k && f.state === 'swim' && !f.old).sort((p, q) => Math.abs(q.d - fly.d) - Math.abs(p.d - fly.d))[0]; if (!far) return null;
     this.fish.splice(this.fish.indexOf(far), 1); const f = this.spawn(k); f.in = 0; f.x = clamp(fly.x + (this.r() - 0.5) * 8, -this.w / 2, this.w / 2); f.d = Math.max(4, fly.d + 2 + this.r() * 3); return f;
   }
-  twitch(s) { const a = this.anglers.get(s); if (a && a.state === 'drift') a.soak = Math.max(a.soak + 1.2, 1); }
+  twitch(s) { const a = this.anglers.get(s); if (!a || a.state !== 'drift') return; a.soak = Math.max(a.soak + 1.2, 1); if (!a.take && !a.twitched && this.r() < 0.25) a.take = true; a.twitched = true; }
   // The fight is a string of cues. 'reel': wind it in. 'left'/'right': the fish runs, pull the rod that way. 'yank': it jumps, flick the rod up.
   cue(a, cue, secs) { a.cue = cue; a.cueT = secs; a.age = 0; a.ok = false; if (cue === 'left' || cue === 'right') a.dir = cue === 'left' ? 1 : -1; this.emit('cue', a, a.fish); }
   yank(s) {
@@ -70,7 +73,7 @@ export class River {
     this.move(a, -gain); a.fish.stamina = Math.max(0, a.fish.stamina - 0.2); a.idle = 0; a.tension = Math.max(0, a.tension - 0.3); this.emit('yanked', a, a.fish, gain); this.cue(a, 'reel', 2.5);
     if (a.len < 3) this.catch(a);
   }
-  move(a, by) { const f = a.fish, l = Math.hypot(f.x - a.x, f.d) || 1; a.len = clamp(l + by, 1.5, 62); f.x = clamp(a.x + (f.x - a.x) / l * a.len, -this.w / 2 - 3, this.w / 2 + 3); f.d = Math.max(0.6, f.d / l * a.len); }
+  move(a, by) { const f = a.fish, l = Math.hypot(f.x - a.x, f.d) || 1; a.len = clamp(l + by, 1.5, FAR + 4); f.x = clamp(a.x + (f.x - a.x) / l * a.len, -this.w / 2 - 3, this.w / 2 + 3); f.d = Math.max(0.6, f.d / l * a.len); }
   next_cue(a) {
     const f = a.fish;
     if (a.cue !== 'reel') return this.cue(a, 'reel', 2 + this.r() * 1.2);
@@ -81,7 +84,7 @@ export class River {
     const f = a.fish, k = f.kind.pull, reel = clamp(a.reel, 0, 3); a.cueT -= dt; a.age += dt;
     const grace = a.age < 0.7;                                                   // time to read the screen and react
     let go = 0, load = -0.22;
-    if (a.cue === 'reel') { a.ok = reel > 0.3; go = a.ok ? -Math.min(reel, 1.6) * (4.6 - k * 1.9) * (1.15 - f.stamina * 0.3) : grace ? 0 : 0.4; f.stamina = Math.max(0, f.stamina - dt * 0.03); }
+    if (a.cue === 'reel') { a.ok = reel > 0.3; go = a.ok ? -Math.min(reel, 1.6) * (4.6 - k * 1.9) * (1.15 - f.stamina * 0.3) * (1 + a.len / 35) : grace ? 0 : 0.4; f.stamina = Math.max(0, f.stamina - dt * 0.03); }
     else if (a.cue === 'yank') { a.ok = false; if (reel > 0.3 && !grace) load = 0.15; }
     else {
       a.ok = a.cue === 'left' ? a.side < -14 : a.side > 14;
@@ -102,7 +105,7 @@ export class Rival {
   constructor(river, s, random = Math.random) { this.rv = river; this.s = s; this.r = random; this.wait = 6; this.react = 0; }
   step(dt) {
     const a = this.rv.anglers.get(this.s); this.wait -= dt;
-    if (a.state === 'cast' && this.wait < 0) { const fs = this.rv.fish.filter((f) => f.state === 'swim' && f.d < 36), f = fs[Math.floor(this.r() * fs.length)]; if (!f) return; const dx = f.x + (this.r() - 0.5) * 3 - a.x, d = f.d + (this.r() - 0.5) * 3; this.rv.land(this.s, Math.hypot(dx, d), Math.atan2(dx, d), 0.7); this.rv.emit('npccast', a); this.wait = 11; this.react = 0; }
+    if (a.state === 'cast' && this.wait < 0) { const fs = this.rv.fish.filter((f) => f.state === 'swim' && f.d < 70), f = fs[Math.floor(this.r() * fs.length)]; if (!f) return; const dx = f.x + (this.r() - 0.5) * 3 - a.x, d = f.d + (this.r() - 0.5) * 3; this.rv.land(this.s, Math.hypot(dx, d), Math.atan2(dx, d), 0.7); this.rv.emit('npccast', a); this.wait = 11; this.react = 0; }
     else if (a.state === 'drift') { if (this.rv.fish.some((f) => f.by === this.s && f.state === 'bite')) { this.react += dt; if (this.react > 0.55) { this.react = 0; if (this.r() < 0.62) this.rv.strike(this.s); } } else if (this.wait < 0) { this.rv.pickUp(this.s); this.wait = 3; } }
     else if (a.state === 'fight') { const slow = a.age < 0.8; a.side = slow ? 0 : a.cue === 'left' ? -25 : a.cue === 'right' ? 25 : 0; a.reel = !slow && a.cue === 'reel' ? 0.8 : 0; if (!slow && a.cue === 'yank' && this.r() < dt * 0.8) this.rv.yank(this.s); this.wait = 6; }
     if (a.stones > 0 && this.r() < dt * 0.05) this.rv.stone(this.s);

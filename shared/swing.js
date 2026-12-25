@@ -234,18 +234,20 @@ export function bowlTip(r, f) {
 // Fly casting, made simple: swing the phone back, then forward. The harder the forward swing, the further the fly
 // goes; a short pause at the back adds a little more and lands it softly. A swing that drifts sideways lands sideways.
 export class CastSwing {
-  constructor(q) { this.arc = new Arc(q, { commit: 18, up: true }); this.phase = 'ready'; this.low = 0; this.high = 0; this.best = null; this.peak = 0; }
+  constructor(q) { this.arc = new Arc(q, { commit: 18, up: true }); this.phase = 'ready'; this.low = 0; this.high = 0; this.best = null; this.peak = 0; this.hist = []; }
   add(q, t) {
     let s = this.arc.read(q, t);
     if (this.arc.t && this.phase === 'ready' && s.moved < 7) { this.arc.forget(); s = this.arc.read(q, t); }
     if (s.relearned && this.phase === 'back') { this.low = s.th; this.tLow = t; }
-    this.s = s;
+    this.s = s; this.hist.push({ t, th: s.th }); while (this.hist.length > 2 && t - this.hist[1].t > 0.1) this.hist.shift();
     if (this.phase === 'ready' || this.phase === 'back') {
       if (s.th < -22) { this.phase = 'back'; if (s.th < this.low) { this.low = s.th; this.tLow = t; } }
       if (this.phase === 'back' && s.th > this.low + 12 && s.rate > 90) { this.phase = 'forward'; this.arc.frozen = true; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
     }
     if (this.phase === 'forward') {
-      if (s.rate > this.peak) { this.peak = s.rate; this.path = s.path; }
+      // Speed over at least 60 ms. Phones deliver readings in clumps, and one short gap would look like a huge flick.
+      let old = this.hist[0]; for (const h of this.hist) if (t - h.t >= 0.06) old = h; const v = (s.th - old.th) / Math.max(0.06, t - old.t);
+      if (v > this.peak) { this.peak = v; this.path = s.path; }
       this.high = Math.max(this.high, s.th);
       if (s.rate < this.peak * 0.3 || s.rate < 40) { const r = this.shot(); this.arc.frozen = false; this.phase = 'ready'; this.low = 0; if (r) return r; }
     }
@@ -260,11 +262,12 @@ export class CastSwing {
   // The cast as it stands right now: the finished stroke, or the one in progress when the button lifts.
   shot() {
     if (this.peak < 110) return null;
-    const power = clamp((this.peak - 110) / 550, 0, 1), pause = this.pause || 0;
-    const waited = clamp(1 - Math.abs(pause - 0.45) / 0.9, 0, 1), back = clamp((-this.low - 20) / 40, 0, 1);
-    const dist = clamp(10 + power * 42 + back * 6 + waited * 2, 10, 60);
+    const power = clamp((this.peak - 130) / 1250, 0, 1), pause = this.pause || 0;
+    const waited = clamp(1 - Math.abs(pause - 0.45) / 0.9, 0, 1), back = clamp((-this.low - 25) / 70, 0, 1);
+    // 120 m takes a very fast flick, a full back swing and a short pause at the back, all at once
+    const dist = clamp(8 + 112 * Math.pow(power, 1.1) * (0.72 + 0.18 * back + 0.1 * waited), 8, 120);
     const p = Math.abs(this.path) < 90 ? this.path : 0, dir = clamp(Math.sign(p) * Math.max(0, Math.abs(p) - 5) * 1.2, -35, 35) * D;
-    const tip = power < 0.45 ? 'Flick forward faster to reach further.' : back < 0.5 ? 'Take it further back first.' : waited < 0.4 && pause < 0.45 ? 'A short pause at the back adds a little more.' : 'Lovely cast.';
+    const tip = power < 0.4 ? 'Flick forward faster to reach further.' : back < 0.5 ? 'Take it further back first.' : waited < 0.4 && pause < 0.45 ? 'A short pause at the back adds a little more.' : 'Lovely cast.';
     this.best = { dist, dir, neat: clamp(0.6 + waited * 0.4, 0, 1), power, waited, back, tip };
     return this.best;
   }
