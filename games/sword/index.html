@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sword clash</title>
-<link rel="stylesheet" href="../../shared/game.css"></head><body>
-<canvas id="c"></canvas><div id="form" class="panel" hidden></div><div id="flash" hidden></div>
-<div id="setup"><div class="in"><h1>Sword clash</h1><p id="msg">Your phone is your sword. Swing left, right, up or down to strike. When an arrow flashes on your side, swing the way it points to knock the blow away. Keep hold of the phone, and leave room around you.</p>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>.bar{position:fixed;top:14px;height:auto;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.7)}.bar i{display:block;height:16px;background:rgba(0,0,0,.45);border-radius:8px;overflow:hidden;margin-top:4px}.bar i b{display:block;height:100%;background:var(--c)}.bar em{font-style:normal;color:var(--gold);letter-spacing:.2em}#split{position:fixed;left:50%;top:0;bottom:0;width:4px;background:var(--line)}</style></head><body>
+<canvas id="c"></canvas><div id="bars"></div><div id="split" hidden></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Sword clash</h1><p id="msg">Your phone is your sword: it moves exactly as you move it. Cut through your opponent to hurt them, and put your blade in the way of theirs to block: hold it upright against side cuts, and flat across against chops. Slide your thumb on the pad to step in, back and around. Keep hold of the phone, and leave room around you.</p>
 <button class="btn gold" id="go">Fight</button></div></div>
 <script type="module" src="game.js"></script></body></html>

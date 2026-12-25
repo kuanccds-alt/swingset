@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Home run derby controller</title>
-<link rel="stylesheet" href="../../shared/pad.css"><style>#drag{min-height:150px;border:3px dashed rgba(255,246,236,.5);border-radius:12px;display:grid;place-items:center;text-align:center;font-weight:700;touch-action:none}#big{font:900 120px/.9 Big,sans-serif;text-align:center}</style></head><body>
-<main><div id="title">Home run derby</div><p id="text"></p><div id="big" hidden></div><div id="drag" hidden>Drag here to aim</div><div class="row"><button id="centre" hidden>Re-centre aim</button></div><button id="main"></button><div id="card" hidden></div></main><div id="glow"></div>
+<link rel="stylesheet" href="../../shared/pad.css"><style>#drag{min-height:150px;border:3px dashed rgba(255,246,236,.5);border-radius:12px;display:grid;place-items:center;text-align:center;font-weight:700;touch-action:none}
+#zone{align-self:center;width:min(70vw,36vh);aspect-ratio:4/5;border:4px solid var(--line);position:relative;touch-action:none;background:repeating-linear-gradient(90deg,transparent 0 calc(33.33% - 1px),rgba(255,246,236,.35) 0 33.33%),repeating-linear-gradient(transparent 0 calc(33.33% - 1px),rgba(255,246,236,.35) 0 33.33%)}
+#spot{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;background:#fff;border:6px solid var(--c);left:50%;top:50%;pointer-events:none}</style></head><body>
+<main><div id="title">Home run derby</div><p id="text"></p><div id="zone" hidden><div id="spot"></div></div><div id="drag" hidden>Drag here to run your glove</div><div class="row"><button id="centre" hidden>Re-centre glove</button></div><button id="main"></button><div id="card" hidden></div></main><div id="glow"></div>
 <script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>
