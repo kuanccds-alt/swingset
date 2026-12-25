@@ -1,6 +1,7 @@
 // What customers order, and how a plate is judged.
 import { PANTRY } from './pantry.js';
 import { liquidMass } from './sim.js';
+import { together } from './solid.js';
 // need: tag, how many different pieces, how it should be done, and how finely cut.
 export const RECIPES = [
   { id: 'fried-egg', name: 'Fried egg on toast', pts: 100, how: 'Toast the bread. Crack the egg into an oiled pan. Salt it.', need: [{ tag: 'egg', cook: 1, label: 'Egg, cooked' }, { tag: 'bread', brown: 1, label: 'Bread, toasted' }] },
@@ -25,13 +26,13 @@ RECIPES.push(
 const SWEET = new Set(['pancakes', 'cake']);
 // For anything nobody ordered: every piece should be done properly, whatever it is.
 export function freeRecipe(kitchen, plate, name) {
-  const foods = kitchen.inside(plate).filter((f) => f.kind === 'food');
+  const foods = together(kitchen.inside(plate).filter((f) => f.kind === 'food'));
   const need = foods.map((f) => { const d = PANTRY[f.key]; return { tag: f.key, cook: !d.raw && !d.rare ? 1 : 0, label: f.name }; });
   return { id: 'free', name, pts: 100, need };
 }
 
 export function judge(kitchen, plate, recipe) {
-  const foods = kitchen.inside(plate).filter((f) => f.kind === 'food'), notes = [], rows = [];
+  const foods = together(kitchen.inside(plate).filter((f) => f.kind === 'food')), notes = [], rows = [];
   let got = 0, of = 0; const used = new Set();
   for (const q of recipe.need) {
     const n = q.n || 1; of += n;

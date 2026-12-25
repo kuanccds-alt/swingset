@@ -1,13 +1,13 @@
 // What turns into what: melting, mixing and the changes that only heat brings.
 import { PANTRY } from './pantry.js';
-const FLOURS = ['flour', 'bread-flour'], SUGARS = ['sugar', 'brown-sugar', 'icing-sugar'], WET = ['milk', 'water', 'buttermilk', 'coconut-milk'], SOURS = ['lemon-juice', 'lime-juice', 'white-vinegar', 'rice-vinegar', 'balsamic-vinegar'], OILS = ['olive-oil', 'vegetable-oil', 'sesame-oil'], STOCKS = ['chicken-stock', 'beef-stock', 'vegetable-stock'];
+const FLOURS = ['flour', 'bread-flour', 'whole-wheat-flour', 'self-raising-flour', 'cake-flour', 'semolina-flour', 'rye-flour'], SUGARS = ['sugar', 'brown-sugar', 'icing-sugar', 'caster-sugar', 'demerara-sugar'], WET = ['milk', 'water', 'buttermilk', 'coconut-milk'], SOURS = ['lemon-juice', 'lime-juice', 'white-vinegar', 'rice-vinegar', 'balsamic-vinegar'], OILS = ['olive-oil', 'vegetable-oil', 'sesame-oil'], STOCKS = ['chicken-stock', 'beef-stock', 'vegetable-stock'];
 const sum = (v, keys) => keys.reduce((a, k) => a + (v.liquid[k] || 0), 0);
 const take = (v, keys) => { let g = 0; for (const k of keys) { g += v.liquid[k] || 0; delete v.liquid[k]; } return g; };
 const add = (v, k, g) => { v.liquid[k] = (v.liquid[k] || 0) + g; };
 const has = (d, tag) => d.tags.includes(tag);
 
 // Butter, chocolate and ice cream run into a puddle. Cheese softens and spreads.
-const MELTS = { butter: ['melted-butter', 38], chocolate: ['chocolate-sauce', 45], 'ice-cream': ['cream', 8] };
+const MELTS = { butter: ['melted-butter', 38], margarine: ['melted-butter', 38], ghee: ['melted-butter', 35], lard: ['vegetable-oil', 45], chocolate: ['chocolate-sauce', 45], 'chocolate-chips': ['chocolate-sauce', 45], 'dark-chocolate': ['chocolate-sauce', 45], 'white-chocolate': ['chocolate-sauce', 42], 'ice-cream': ['cream', 8] };
 export function melt(K, f, dt) {
   const d = PANTRY[f.key], v = f.in != null && K.items.get(f.in), heat = v ? v.temp : 20;
   if (has(d, 'cheese') && heat > 70) f.melted = Math.min(1, (f.melted || 0) + dt * (heat - 60) / 900);

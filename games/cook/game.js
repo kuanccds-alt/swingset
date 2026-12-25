@@ -145,8 +145,10 @@ function labels() {
       if (o) near.add(o.id);
       const t = label('h' + h.seat, 'hand'); set(t, nameOf(h.seat), o ? (h.holding ? '✊ ' : '') + describe(o) : ''); t.style.color = color(h.seat); pin(t, v3.set(h.x, 1.7, h.z - 0.3), camera);
     }
+    const kind = (o) => `${o.in ?? 's' + o.src}:${o.key}`, named = new Set([...near].map((id) => K.items.get(id)).filter((o) => o?.kind === 'food').map(kind));
     for (const o of K.items.values()) {
       if (near.has(o.id)) continue;
+      if (o.kind === 'food') { if (named.has(kind(o))) continue; named.add(kind(o)); }          // one label for all the pieces or all of one sort in a dish
       let a = '', b = '';
       if (o.kind === 'pour') a = o.name;
       else if (o.kind === 'food' && o.in != null && (o.core > 0.2 || o.a > 0.2 || o.b > 0.2)) b = K.state(o);

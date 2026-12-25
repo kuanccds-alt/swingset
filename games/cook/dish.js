@@ -1,7 +1,8 @@
 // What would you call what is on this plate?
 import { PANTRY } from './pantry.js';
+import { together } from './solid.js';
 export function dishName(K, v) {
-  const foods = K.inside(v).filter((c) => c.kind === 'food'), liq = Object.keys(v.liquid), L = (...k) => k.some((x) => liq.includes(x));
+  const foods = together(K.inside(v).filter((c) => c.kind === 'food')), liq = Object.keys(v.liquid), L = (...k) => k.some((x) => liq.includes(x));
   const T = (tag) => foods.filter((f) => PANTRY[f.key].tags.includes(tag)), has = (tag) => T(tag).length > 0, grated = v.grated || foods.some((f) => f.grated);
   const cheese = has('cheese') || grated, low = (f) => f.name.toLowerCase(), cap = (s) => s && s[0].toUpperCase() + s.slice(1);
   const stock = L('chicken-stock', 'beef-stock', 'vegetable-stock'), sauce = L('tomato-sauce', 'passata'), meat = T('meat').concat(T('seafood'));

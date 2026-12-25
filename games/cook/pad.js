@@ -85,7 +85,7 @@ function draw() {
   if (!menu && latched && !st.hold && performance.now() - latchedAt > 900) grip(false);       // it left the hand by itself, a cracked egg say
   const what = !menu && gripping && st.act; $('act').hidden = !what; if (what) $('act').textContent = st.act; else act(false);
   if (menu) say(st.phase === 'over' ? 'Closed' : 'Kitchen', 'Hold the phone flat, pointing at the screen, like a TV remote. Keep a firm grip.');
-  else say(st.hold || (touch ? 'Your hand' : 'Point to move'), st.hold ? (st.act ? 'Use the yellow button, or twist and flick.' : 'Move it where you want it, then let go.') : 'Hold or tap GRIP. A ring shows what you will take. A pan lifts by its handle.');
+  else say(st.hold || (touch ? 'Your hand' : 'Point to move'), st.hold ? (st.act === 'Chop' ? 'Twist to turn the knife. The white line shows where it cuts.' : st.act ? 'Use the yellow button, or twist and flick.' : 'Move it where you want it, then let go.') : 'Hold or tap GRIP. A ring shows what you will take. A pan lifts by its handle.');
 }
 let asked = false;
 onMessage((m) => {
