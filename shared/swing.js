@@ -53,13 +53,13 @@ export class Sensor {
 export class Arc {
   constructor(q, { commit = 18, up = false } = {}) {
     this.c0 = rot(q, [0,1,0]); this.f0 = rot(q, [0,0,-1]); this.commit = commit; this.up = up;
-    this.t = null; this.th = 0; this.last = null; this.start = null; this.th0 = 0;
+    this.t = null; this.th = 0; this.last = null; this.start = null; this.th0 = 0; this.best = 0; this.frozen = false;
   }
   moved(q) { return Math.acos(clamp(dot(rot(q, [0,1,0]), this.c0), -1, 1)) / D; }        // degrees from set-up
   anchor(q) { this.c0 = rot(q, [0,1,0]); this.f0 = rot(q, [0,0,-1]); this.forget(); this.start = null; }
-  forget() { this.t = null; this.th = 0; this.last = null; }
+  forget() { this.t = null; this.th = 0; this.last = null; this.best = 0; this.frozen = false; }
   learn(c) {
-    const b = [c[0] - this.c0[0], 0, c[2] - this.c0[2]]; if (Math.hypot(b[0], b[2]) < 0.04) return;
+    const k = dot(c, this.c0), b = [c[0] - k * this.c0[0], 0, c[2] - k * this.c0[2]]; if (Math.hypot(b[0], b[2]) < 0.04) return;   // sideways from the set-up line, not from any lean in the grip
     this.t = unit(b.map((v) => -v)); this.r = cross(this.t, UP);                          // towards the target, and to its right
     this.d = this.up ? UP : unit(sub(this.c0, this.t.map((v) => v * dot(this.c0, this.t))));
     this.m = cross(this.d, this.t); this.th0 = this.th = Math.atan2(dot(this.c0, this.t), dot(this.c0, this.d)) / D;
@@ -71,8 +71,15 @@ export class Arc {
     const c = rot(q, [0,1,0]), f = rot(q, [0,0,-1]), moved = Math.acos(clamp(dot(c, this.c0), -1, 1)) / D;
     if (!this.t) {
       if (moved < 4 || this.start === null) this.start = t;
-      if (moved >= this.commit) this.learn(c);
+      if (moved >= this.commit) { this.learn(c); if (this.t) this.best = moved; }
       if (!this.t) return { t, q, c, th: 0, off: 0, face: 0, rate: 0, path: 0, roll: 0, moved };
+    }
+    // The further the back swing goes, the better it shows the direction, so keep learning until the downswing starts.
+    // Coming back to the set-up position starts afresh: whichever way you go next is the back swing.
+    let relearned = false;
+    if (!this.frozen) {
+      if (moved < 8) this.best = 0;
+      else if (moved >= this.commit && moved > this.best + 1 && moved < 100) { const had = this.t; this.learn(c); this.best = moved; relearned = had !== this.t; this.last = relearned ? null : this.last; }
     }
     const raw = Math.atan2(dot(c, this.t), dot(c, this.d)) / D;
     this.th += wrap(raw - this.th);                                    // keeps counting past 180
@@ -84,17 +91,39 @@ export class Arc {
       let d = mul(q, conj(p.q)); if (d[3] < 0) d = d.map((n) => -n);
       s.roll = 2 * dot([d[0], d[1], d[2]], c) / dt / D;                // twist around the stick itself
     }
-    this.last = s; return s;
+    s.relearned = relearned; this.last = s; return s;
   }
 }
 const mix = (a, b, k, key) => a[key] + (b[key] - a[key]) * k;
 const mixAngle = (a, b, k, key) => wrap(a[key] + wrap(b[key] - a[key]) * k);
 
+// Shows the phone as a club or arm hanging from the hand, all the time, with no tap needed. Returns degrees:
+// negative is the back swing, positive the follow through.
+export class Mirror {
+  constructor() { this.arc = new Arc(axisAngle(0, 0, 1, 0), { commit: 6 }); this.arc.c0 = [0, -1, 0]; this.still = null; }
+  read(q, t) {
+    const c = rot(q, [0, 1, 0]);
+    if (!this.still || dot(c, this.still.c) < Math.cos(3 * D)) this.still = { c, t };
+    else if (t - this.still.t > 0.6 && c[1] < -0.8) this.arc.forget();            // resting at the bottom: start afresh
+    this.arc.frozen = false; const keep = this.arc.best, s = this.arc.read(q, t); this.arc.best = Math.max(keep, this.arc.best);
+    return this.arc.t ? s.th + this.arc.th0 : -s.moved;
+  }
+}
+
+// The player taps, lowers the club or arm, and it is set up once the phone points down and holds still.
+export class SetUp {
+  constructor(down) { this.down = down; this.since = null; }
+  ready(q, t, spin) {
+    if (rot(q, [0, 1, 0])[1] > -this.down || spin > 45) { this.since = null; return false; }
+    if (this.since === null) this.since = t; return t - this.since > 0.2;
+  }
+}
+
 // A golf swing. Feed it samples after address; it reports the strike the moment the club is back at the ball,
 // then the finish. The ball has gone by then, so the finish is coaching only, as in real golf.
 export class GolfSwing {
-  constructor(q, { putter = false } = {}) { this.arc = new Arc(q, { commit: putter ? 5 : 18 }); this.putter = putter; this.min = putter ? 4 : 25; this.reset(); }
-  reset() { this.state = 'ready'; this.low = 0; this.peak = 0; this.log = []; this.t0 = this.tTop = 0; this.prev = null; this.still = 0; }
+  constructor(q, { putter = false } = {}) { this.arc = new Arc(q, { commit: putter ? 5 : 18 }); this.putter = putter; this.min = putter ? 4 : 35; this.reset(); }
+  reset() { this.arc.frozen = false; this.state = 'ready'; this.low = 0; this.peak = 0; this.log = []; this.t0 = this.tTop = 0; this.prev = null; this.still = 0; }
   add(q, t) {
     let s = this.arc.read(q, t); const p = this.prev;
     // Back at the ball without a real backswing: forget the direction, so a waggle the wrong way never sticks.
@@ -104,13 +133,14 @@ export class GolfSwing {
     else if (t - this.rest.at > 0.6 && s.moved > 3 && (this.state === 'ready' || (this.state === 'back' && -this.low < (this.putter ? 8 : 30)))) { this.arc.anchor(q); this.reset(); s = this.arc.read(q, t); this.rest = { c: s.c, at: t }; }
     this.prev = s; this.s = s;
     if (!p) return null;
+    if (s.relearned && this.state === 'back') { this.low = s.th; this.tTop = t; return null; }         // a clearer back swing replaces what came before
     if (this.state === 'ready') {
       if (s.th < (this.putter ? -1.5 : -6)) { this.state = 'back'; this.t0 = this.arc.start ?? p.t; this.low = s.th; this.tTop = t; this.path = []; }
     } else if (this.state === 'back') {
       if (s.th < this.low) { this.low = s.th; this.tTop = t; }
       if (s.th > this.low + (this.putter ? 1 : 5) && s.rate > (this.putter ? 4 : 50)) {
         if (this.low > -this.min) { if (s.moved < this.arc.commit * 0.4) { this.reset(); this.arc.forget(); } return null; }           // a waggle, not a swing
-        this.state = 'down'; this.peak = 0; this.log = [p];
+        this.state = 'down'; this.arc.frozen = true; this.peak = 0; this.log = [p];
       } else if (t - this.t0 > 6) this.reset();
     }
     if (this.state === 'down') {
@@ -163,11 +193,13 @@ export class BowlSwing {
   constructor(q) { this.arc = new Arc(q); this.low = 0; this.log = []; }
   add(q, t) {
     let s = this.arc.read(q, t);
-    if (this.arc.t && this.low > -18 && s.moved < 7) { this.arc.forget(); this.low = 0; this.log = []; s = this.arc.read(q, t); }
+    if (this.arc.t && this.low > -28 && s.moved < 7) { this.arc.forget(); this.low = 0; this.log = []; s = this.arc.read(q, t); }
+    if (s.relearned) { this.low = 0; this.log = []; }
+    if (this.low <= -28 && s.th > this.low + 14) this.arc.frozen = true;
     this.log.push(s); if (this.log.length > 240) this.log.shift(); if (s.th < this.low) { this.low = s.th; this.tLow = t; } this.s = s; return s;
   }
   // True once the hand has come forward past the bottom of a real swing.
-  passed() { const s = this.s; return !!s && this.low <= -18 && s.th >= 6 && s.rate > 60; }
+  passed() { const s = this.s; return !!s && this.low <= -28 && s.th >= 6 && s.rate > 60; }
   auto() { return this.release(this.s.t, 0); }
   // Thumbs lift a little after the brain says so, hence the lead.
   release(t, lead = 0.035) {
@@ -206,15 +238,16 @@ export class CastSwing {
   add(q, t) {
     let s = this.arc.read(q, t);
     if (this.arc.t && this.phase === 'ready' && s.moved < 7) { this.arc.forget(); s = this.arc.read(q, t); }
+    if (s.relearned && this.phase === 'back') { this.low = s.th; this.tLow = t; }
     this.s = s;
     if (this.phase === 'ready' || this.phase === 'back') {
       if (s.th < -22) { this.phase = 'back'; if (s.th < this.low) { this.low = s.th; this.tLow = t; } }
-      if (this.phase === 'back' && s.th > this.low + 12 && s.rate > 90) { this.phase = 'forward'; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
+      if (this.phase === 'back' && s.th > this.low + 12 && s.rate > 90) { this.phase = 'forward'; this.arc.frozen = true; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
     }
     if (this.phase === 'forward') {
       if (s.rate > this.peak) { this.peak = s.rate; this.path = s.path; }
       this.high = Math.max(this.high, s.th);
-      if (s.rate < this.peak * 0.3 || s.rate < 40) { const r = this.shot(); if (r) { this.phase = 'ready'; this.low = 0; return r; } this.phase = 'ready'; this.low = 0; }
+      if (s.rate < this.peak * 0.3 || s.rate < 40) { const r = this.shot(); this.arc.frozen = false; this.phase = 'ready'; this.low = 0; if (r) return r; }
     }
     return null;
   }
