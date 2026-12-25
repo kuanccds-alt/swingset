@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jenga</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+#score{position:fixed;right:16px;top:10px;text-align:right;color:var(--line);text-shadow:0 2px 8px #000}
+#score b{display:block;font:900 72px/.85 Big,sans-serif}#score span{font-weight:700;font-size:19px}
+#who{position:fixed;left:18px;top:12px;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none}
+#who b{display:block;font:900 46px/.95 Big,sans-serif;text-transform:uppercase}#who span{font-weight:700;font-size:18px}
+#flash{top:12%}
+#setup .in{max-width:500px}#setup li{margin-bottom:5px}
+</style></head><body>
+<canvas id="c"></canvas><div id="who"></div><div id="score" hidden><b>0</b><span>blocks moved</span></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Jenga</h1>
+<p id="msg">54 wooden blocks with real weight and friction. Some slide, some are stuck. Don't be the one who brings it down.</p>
+<ul>
+<li><b>Point</b> the phone to move your hand left, right, up and down.</li>
+<li><b>Slide the reach bar</b> with your thumb to push in. A gentle push <b>pokes</b> a block out.</li>
+<li><b>Hold GRAB</b> at a block to pinch it. Draw the bar back to pull it out. Twist your wrist to turn it.</li>
+<li><b>Turn</b> the tower to work from another side. Put your block on top to end your go.</li>
+</ul>
+<button class="btn gold" id="go">Build the tower</button></div></div>
+<script type="module" src="game.js"></script></body></html>

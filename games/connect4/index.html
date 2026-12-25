@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect 4</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+#who{position:fixed;left:18px;top:12px;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none}
+#who b{display:block;font:900 46px/.95 Big,sans-serif;text-transform:uppercase}#who span{font-weight:700;font-size:18px}
+#flash{top:6%}
+#setup .in{max-width:500px}#setup li{margin-bottom:5px}
+</style></head><body>
+<canvas id="c"></canvas><div id="who"></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Connect 4</h1>
+<p id="msg">Real counters, real hands. Pick one up, carry it to a slot and let go. One phone plays the computer.</p>
+<ul>
+<li><b>Point low</b> to reach your pile on the table. <b>Point up</b> to lift your hand over the frame.</li>
+<li><b>Hold GRAB</b> over a counter to pinch it. Keep it held while you carry it.</li>
+<li>Line it up over a slot and <b>let go</b>. Miss, or turn it sideways, and it clatters off.</li>
+</ul>
+<button class="btn gold" id="go">Set up the game</button></div></div>
+<script type="module" src="game.js"></script></body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Connect 4 hand</title>
+<link rel="stylesheet" href="../../shared/pad.css">
+<style>
+#drag{flex:1;min-height:130px;border:3px dashed rgba(255,246,236,.5);border-radius:12px;display:grid;place-items:center;text-align:center;font-weight:700;touch-action:none;padding:8px}
+#twist{width:100%;height:34px}
+</style></head><body>
+<main><div id="title">Connect 4</div><p id="text"></p>
+<div id="drag" hidden>Drag to move your hand</div>
+<input id="twist" type="range" min="-130" max="130" value="0" aria-label="Twist your hand" hidden>
+<button id="main">Grab</button>
+<div class="row"><button id="centre">Re-centre</button><button id="start">New game</button></div>
+</main>
+<div id="glow"></div>
+<script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>

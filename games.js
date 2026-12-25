@@ -8,5 +8,7 @@ window.GAMES = [
   { id: 'pong', name: 'Ping pong', max: 2, blurb: 'Head to head, or against the computer.', move: 'Your phone is the bat', pad: 'phone.html' },
   { id: 'race', name: 'Racing', max: 4, blurb: 'Four tracks, items and drifting, up to four karts.', move: 'Your phone is the wheel', pad: 'controller.html' },
   { id: 'cook', name: 'Kitchen', max: 4, blurb: 'Co-op cooking. Each phone is one hand, and burnt or oversalted food goes back.', move: 'Point to move, hold to grip, twist to pour', pad: 'pad.html' },
+  { id: 'jenga', name: 'Jenga', max: 4, blurb: 'Poke, pinch and pull real blocks. Steady hands, or it all comes down.', move: 'Point to move, slide to reach, hold to grab', pad: 'pad.html' },
+  { id: 'connect4', name: 'Connect 4', max: 2, blurb: 'Pick up the counters and drop four in a row. Alone, beat the computer.', move: 'Point to move, hold to pinch, let go to drop', pad: 'pad.html' },
 ];
 window.SEAT_COLORS = ['#ff5a36', '#2f7bff', '#ffc21a', '#19b56b'];
