@@ -10,5 +10,7 @@ window.GAMES = [
   { id: 'cook', name: 'Kitchen', max: 4, blurb: 'Co-op cooking. Each phone is one hand, and burnt or oversalted food goes back.', move: 'Point to move, hold to grip, twist to pour', pad: 'pad.html' },
   { id: 'jenga', name: 'Jenga', max: 4, blurb: 'Poke, pinch and pull real blocks. Steady hands, or it all comes down.', move: 'Point to move, slide to reach, hold to grab', pad: 'pad.html' },
   { id: 'connect4', name: 'Connect 4', max: 2, blurb: 'Pick up the counters and drop four in a row. Alone, beat the computer.', move: 'Point to move, hold to pinch, let go to drop', pad: 'pad.html' },
+  { id: 'bomb', name: 'Bomb Squad', max: 4, blurb: 'Co-op. One has the cutters, the others have the manual. Talk fast.', move: 'Point to move, hold to cut, twist the dial', pad: 'pad.html' },
+  { id: 'surgery', name: 'Surgery Panic', max: 4, blurb: 'Co-op. Stitch, clamp and pull out rubber ducks before the patient twitches.', move: 'Point to move, hold to use your tool', pad: 'pad.html' },
 ];
 window.SEAT_COLORS = ['#ff5a36', '#2f7bff', '#ffc21a', '#19b56b'];

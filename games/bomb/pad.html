@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Bomb Squad</title>
+<link rel="stylesheet" href="../../shared/pad.css">
+<style>
+main{gap:9px}#title{font-size:34px}#text{font-size:16px;min-height:2.4em}
+#manual{flex:1;overflow:auto;touch-action:pan-y;display:grid;gap:10px;align-content:start;min-height:0}
+#manual section{background:#fff6ec;color:#1c0d0a;border-radius:10px;padding:10px 12px}
+#manual h3{font:900 24px/1 Big,sans-serif;text-transform:uppercase;margin-bottom:6px}
+#manual li{margin:0 0 6px 18px;font-weight:700;font-size:16px;line-height:1.3}
+#manual p{font-weight:700;font-size:14px;margin-bottom:8px}
+.cols{display:flex;gap:8px}.cols div{flex:1;display:grid;justify-items:center;font-size:30px;line-height:1.35;background:#e9dfd0;border-radius:8px}
+.words{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-weight:700;font-size:17px}.words span{display:flex;justify-content:space-between}
+#cut{display:flex;flex-direction:column;gap:9px}main.both #cut{flex:none}main.both #main{flex:none;min-height:96px}
+main.cut #cut{flex:1}main.cut #main{flex:1}
+#drag{min-height:130px;border:3px dashed rgba(255,246,236,.5);border-radius:12px;display:grid;place-items:center;text-align:center;font-weight:700;touch-action:none;padding:8px}
+main.both #drag{min-height:90px}
+#twist{width:100%;height:34px}[hidden]{display:none!important}
+</style></head><body>
+<main><div id="title">Bomb Squad</div><p id="text"></p>
+<div id="manual"></div>
+<div id="cut" hidden>
+<div id="drag" hidden>Drag to move your hand</div>
+<input id="twist" type="range" min="-100" max="100" value="0" aria-label="Twist your hand" hidden>
+<button id="main">Hold to cut</button>
+<div class="row"><button id="centre">Re-centre</button></div>
+</div>
+<div class="row"><button id="start">Start the clock</button></div>
+</main>
+<div id="glow"></div>
+<script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bomb Squad</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+#who{position:fixed;left:18px;top:12px;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none;max-width:60vw}
+#who b{display:block;font:900 42px/.95 Big,sans-serif;text-transform:uppercase}#who span{font-weight:700;font-size:19px}
+#clock{position:fixed;right:18px;top:10px;text-align:right;color:var(--line);text-shadow:0 2px 8px #000}
+#clock b{display:block;font:900 76px/.85 Big,sans-serif;font-variant-numeric:tabular-nums}#clock span{font-weight:700;font-size:19px}
+#clock.hurry b{color:#ff7a5c}
+#flash{top:8%}
+#setup .in{max-width:520px}#setup li{margin-bottom:6px}
+</style></head><body>
+<canvas id="c"></canvas><div id="who"></div><div id="clock" hidden><b></b><span></span></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Bomb Squad</h1>
+<p id="msg">One of you has the cutters. Everyone else has the manual. Talk fast.</p>
+<ul>
+<li><b>Cutter:</b> point your phone to move your hand. Hold the button to snip, press or turn.</li>
+<li><b>Everyone else:</b> your phone shows the manual. <b>Don't let the cutter see it.</b> Read it out loud.</li>
+<li>The cutter says what they see. Three mistakes, or zero seconds, and it goes off.</li>
+<li>Playing alone? You get the cutters and the manual.</li>
+</ul>
+<button class="btn gold" id="go">Waiting for a phone to join</button></div></div>
+<script type="module" src="game.js"></script></body></html>

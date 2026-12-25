@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Surgery Panic</title>
+<link rel="stylesheet" href="../../shared/game.css">
+<style>
+#vitals{position:fixed;left:18px;top:12px;width:min(340px,30vw);color:#fff;text-shadow:0 2px 8px #000}
+#vitals b{display:block;font:900 34px/1 Big,sans-serif;text-transform:uppercase}
+#vitals .bar{height:18px;border-radius:9px;background:rgba(0,0,0,.45);overflow:hidden;margin:6px 0}
+#vitals .bar i{display:block;height:100%;background:#5fe08a}
+#vitals span{font-weight:700;font-size:18px}
+#left{position:fixed;right:18px;top:10px;text-align:right;color:var(--line);text-shadow:0 2px 8px #000}
+#left b{display:block;font:900 72px/.85 Big,sans-serif}#left span{font-weight:700;font-size:19px}
+#flash{top:5%}#flash strong{font-size:clamp(44px,7vw,100px)}
+#setup .in{max-width:520px}#setup li{margin-bottom:6px}
+</style></head><body>
+<canvas id="c"></canvas><div id="vitals" hidden><b></b><div class="bar"><i></i></div><span></span></div><div id="left" hidden><b></b><span>problems left</span></div><div id="flash" hidden></div>
+<div id="setup"><div class="in"><h1>Surgery Panic</h1>
+<p id="msg">Every phone is a surgeon's hand. Fix everything before the patient runs out of health.</p>
+<ul>
+<li><b>Point</b> your phone to move your hand. Go to the <b>tray</b> and press to pick up a tool.</li>
+<li><b>Needle:</b> hold and zigzag across a cut. <b>Clamp:</b> hold on a bleeder.</li>
+<li><b>Tweezers:</b> hold on the junk, carry it to the bowl, let go.</li>
+<li>When it says <b>TWITCH</b>, let go! <b>Sleepy juice</b> in the arm calms them down.</li>
+</ul>
+<button class="btn gold" id="go">Waiting for a phone to join</button></div></div>
+<script type="module" src="game.js"></script></body></html>
