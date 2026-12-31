@@ -245,17 +245,20 @@ export class CastSwing {
     let s = this.arc.read(q, t);
     if (this.arc.t && this.phase === 'ready' && s.moved < 7) { this.arc.forget(); s = this.arc.read(q, t); }
     if (s.relearned && this.phase === 'back') { this.low = s.th; this.tLow = t; }
-    this.s = s; this.hist.push({ t, th: s.th }); while (this.hist.length > 2 && t - this.hist[1].t > 0.1) this.hist.shift();
+    this.s = s; this.now = t; this.hist.push({ t, th: s.th }); while (this.hist.length > 2 && t - this.hist[1].t > 0.1) this.hist.shift();
     if (this.phase === 'ready' || this.phase === 'back') {
-      if (s.th < -22) { this.phase = 'back'; if (s.th < this.low) { this.low = s.th; this.tLow = t; } }
-      if (this.phase === 'back' && s.th > this.low + 12 && s.rate > 90) { this.phase = 'forward'; this.arc.frozen = true; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
+      if (s.th < -28) { this.phase = 'back'; if (s.th < this.low) { this.low = s.th; this.tLow = t; } }
+      if (this.phase === 'back' && s.th > this.low + 15 && s.rate > 120) { this.phase = 'forward'; this.arc.frozen = true; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
     }
     if (this.phase === 'forward') {
       // Speed over at least 60 ms. Phones deliver readings in clumps, and one short gap would look like a huge flick.
       let old = this.hist[0]; for (const h of this.hist) if (t - h.t >= 0.06) old = h; const v = (s.th - old.th) / Math.max(0.06, t - old.t);
       if (v > this.peak) { this.peak = v; this.path = s.path; }
       this.high = Math.max(this.high, s.th);
-      if (s.rate < this.peak * 0.3 || s.rate < 40) { const r = this.shot(); this.arc.frozen = false; this.phase = 'ready'; this.low = 0; if (r) return r; }
+      if (s.rate < this.peak * 0.3 || s.rate < 40) {
+        // Only a real flick casts by itself. Anything gentler is waving the rod about, unless the button lifts straight after.
+        const flick = this.peak >= 320 && this.high - this.low >= 60, r = this.shot(); this.arc.frozen = false; this.phase = 'ready'; this.low = 0; this.tDone = t; if (r && flick) return r;
+      }
     }
     return null;
   }
@@ -267,7 +270,7 @@ export class CastSwing {
   }
   // The cast as it stands right now: the finished stroke, or the one in progress when the button lifts.
   shot() {
-    if (this.peak < 110) return null;
+    if (this.peak < 160) return null;
     const power = clamp((this.peak - 130) / 1250, 0, 1), pause = this.pause || 0;
     const waited = clamp(1 - Math.abs(pause - 0.45) / 0.9, 0, 1), back = clamp((-this.low - 25) / 70, 0, 1);
     // 120 m takes a very fast flick, a full back swing and a short pause at the back, all at once
@@ -277,7 +280,8 @@ export class CastSwing {
     this.best = { dist, dir, neat: clamp(0.6 + waited * 0.4, 0, 1), power, waited, back, tip };
     return this.best;
   }
-  finish() { return this.phase === 'forward' ? this.shot() || this.best : this.best; }
+  // the button lifted: cast the stroke in progress, or one that ended a moment ago, and nothing older than that
+  finish() { if (this.phase === 'forward') return this.shot(); return this.best && this.now - this.tDone < 0.5 ? this.best : null; }
 }
 
 // A flip. Works for a wrist flick in the hand and for a real toss onto something soft.

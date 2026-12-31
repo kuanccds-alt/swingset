@@ -1,113 +1,159 @@
-// The river's rules: fish, bites, fights, stones and Old Moses. No drawing, so it can be tested on its own.
+// The river's rules: fish that live in the water, how they come to a fly, the fight, stones and Old Moses. No drawing, so it can be tested on its own.
 // x is along the bank, d is distance out from it (metres). Weights in pounds.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const KINDS = [                                  // the further out, the bigger the fish
-  { name: 'Brook trout', lb: [0.6, 2], d: [8, 35], n: 7, pull: 0.5 },
-  { name: 'Rainbow trout', lb: [2, 4.5], d: [35, 60], n: 6, pull: 0.72 },
-  { name: 'Brown trout', lb: [4.5, 8], d: [60, 90], n: 5, pull: 0.92 },
-  { name: 'Salmon', lb: [8, 14], d: [90, 120], n: 5, pull: 1.12 },
+  { name: 'Brook trout', lb: [0.6, 2], d: [6, 35], n: 17, pull: 0.5 },
+  { name: 'Rainbow trout', lb: [2, 4.5], d: [35, 60], n: 12, pull: 0.72 },
+  { name: 'Brown trout', lb: [4.5, 8], d: [60, 90], n: 11, pull: 0.92 },
+  { name: 'Salmon', lb: [8, 14], d: [90, 120], n: 10, pull: 1.12 },
 ];
-export const FAR = 120;
-export const chance = (dist) => 0.65 + 0.27 * clamp(dist / FAR, 0, 1);     // a long cast is a little more likely to be taken
-export const ROUND = 180, RISE = 45;
+export const FAR = 120, SEE = 11;
+export const chance = (dist) => 0.65 + 0.27 * clamp(dist / FAR, 0, 1);     // how keen a fish is: a long cast is a little keener
+export const ROUND = 180, RISE = 45, STILL = 28;                           // STILL: rod movement (degrees a second) that frightens a close fish
 export class River {
-  constructor(width, emit, random = Math.random) { this.w = width; this.emit = emit; this.r = random; this.t = 0; this.fish = []; this.anglers = new Map(); this.moses = null; this.next = 38; this.id = 1; for (const k of KINDS) for (let i = 0; i < k.n; i++) this.spawn(k, true); }
+  constructor(width, emit, random = Math.random) {
+    this.w = width; this.emit = emit; this.r = random; this.t = 0; this.fish = []; this.anglers = new Map(); this.moses = null; this.next = 38; this.id = 1;
+    for (const k of KINDS) for (let i = 0; i < k.n; i++) this.add_fish(k, ((i + 0.2 + this.r() * 0.6) / k.n - 0.5) * width);
+  }
   get left() { return ROUND - this.t; } get rise() { return this.left < RISE; }
-  spawn(k, now) { const f = { id: this.id++, kind: k, lb: k.lb[0] + this.r() * (k.lb[1] - k.lb[0]), x: (this.r() - 0.5) * this.w, d: k.d[0] + this.r() * (k.d[1] - k.d[0]), h: this.r() * 6.3, state: 'swim', wait: 0, stamina: 1, in: now ? 1 : 0, tx: 0, td: 0 }; this.wander(f); this.fish.push(f); return f; }
-  wander(f) { f.tx = clamp(f.x + (this.r() - 0.5) * 11, -this.w / 2, this.w / 2); f.td = f.kind.d[0] + this.r() * (f.kind.d[1] - f.kind.d[0]); f.wait = 2 + this.r() * 4; }
-  add(s, x) { this.anglers.set(s, { s, x, state: 'cast', fly: null, fish: null, lb: 0, caught: 0, big: 0, stones: 0, rod: 0, side: 0, reel: 0, tension: 0, cue: '', cueT: 0, age: 0, idle: 0, ok: false, dir: 1, soak: 0, dist: 0 }); }
+  add_fish(k, hx, from) {
+    const hd = k.d[0] + this.r() * (k.d[1] - k.d[0]), x = from === undefined ? hx + (this.r() - 0.5) * 4 : from;
+    const f = { id: this.id++, kind: k, lb: k.lb[0] + this.r() * (k.lb[1] - k.lb[0]), home: [clamp(hx, -this.w / 2, this.w / 2), hd], x, d: hd + (this.r() - 0.5) * 3, h: this.r() * 6.3, v: 0, beat: this.r() * 6.3, state: 'cruise', wait: 0, t: 0, stamina: 1, tx: x, td: hd, by: null, shy: 0 };
+    this.wander(f); this.fish.push(f); return f;
+  }
+  // Each fish keeps to its own patch of river.
+  wander(f) { const hold = this.r() < 0.35; f.tx = hold ? f.x : clamp(f.home[0] + (this.r() - 0.5) * 9, -this.w / 2, this.w / 2); f.td = hold ? f.d : clamp(f.home[1] + (this.r() - 0.5) * 7, 4, FAR); f.wait = 2 + this.r() * 4; }
+  add(s, x) { this.anglers.set(s, { s, x, state: 'cast', fly: null, fish: null, lb: 0, caught: 0, big: 0, stones: 0, rod: 0, side: 0, reel: 0, tension: 0, cue: '', motion: 0, rush: 0, ok: false, dir: 1, soak: 0, dist: 0, len: 0 }); }
   // The fly lands. A poor delivery splashes down and scares whatever is near.
   land(s, dist, dir, neat) {
     const a = this.anglers.get(s); if (!a || a.state === 'fight') return null; this.pickUp(s);
-    const x = a.x + Math.sin(dir) * dist, d = Math.max(3, Math.cos(dir) * dist); a.fly = { x, d }; a.state = 'drift'; a.soak = 0; a.dist = dist; a.take = this.r() < chance(dist); a.told = a.twitched = false;
-    if (neat < 0.45) for (const f of this.fish) if (f.state === 'swim' && Math.hypot(f.x - x, f.d - d) < 3) this.scare(f, x);
+    const x = a.x + Math.sin(dir) * dist, d = Math.max(3, Math.cos(dir) * dist); a.fly = { x, d }; a.state = 'drift'; a.soak = 0; a.dist = dist; a.motion = a.rush = 0; a.trail = [];
+    if (neat < 0.45) for (const f of this.fish) if (f.state === 'cruise' && Math.hypot(f.x - x, f.d - d) < 4) this.scare(f, x, d);
     return a.fly;
   }
-  scare(f, x) { f.tx = clamp(f.x + (f.x < x ? -7 : 7), -this.w / 2, this.w / 2); f.wait = 3; f.fast = 1.4; if (f.state === 'chase' || f.state === 'bite') { f.state = 'swim'; } }
-  pickUp(s) { const a = this.anglers.get(s); if (!a || a.state === 'fight') return; for (const f of this.fish) if (f.by === s) { f.by = null; if (f.state !== 'swim') { f.state = 'swim'; this.wander(f); } } a.fly = null; a.fish = null; a.state = 'cast'; }
+  scare(f, x, d) {
+    const away = Math.atan2(f.x - x || this.r() - 0.5, f.d - d || 1); f.state = 'flee'; f.by = null; f.t = 2.2; f.shy = 4;
+    f.tx = clamp(f.x + Math.sin(away) * 9, -this.w / 2, this.w / 2); f.td = clamp(f.d + Math.cos(away) * 9, 4, FAR);
+  }
+  pickUp(s) { const a = this.anglers.get(s); if (!a || a.state === 'fight') return; for (const f of this.fish) if (f.by === s) { f.by = null; f.state = 'cruise'; this.wander(f); } a.fly = null; a.fish = null; a.state = 'cast'; }
   strike(s) {
-    const a = this.anglers.get(s); if (!a || a.state !== 'drift') return; const f = this.fish.find((q) => q.by === s && q.state === 'bite');
-    if (!f) { const c = this.fish.find((q) => q.by === s && q.state === 'chase'); if (c) { this.scare(c, a.fly.x); c.by = null; this.emit('early', a); } return; }
-    f.state = 'fight'; a.state = 'fight'; a.fish = f; a.tension = 0.15; a.idle = 0; a.reel = 0; a.len = Math.hypot(f.x - a.x, f.d); a.turn = 0; this.emit('hooked', a, f); this.cue(a, 'reel', 3);
+    const a = this.anglers.get(s); if (!a || a.state !== 'drift') return; const f = this.fish.find((q) => q.by === s);
+    if (!f) return;
+    if (f.state !== 'bite') { if (f.state !== 'approach') { this.scare(f, a.fly.x, a.fly.d); this.emit('early', a); } return; }
+    f.state = 'fight'; a.state = 'fight'; a.fish = f; a.tension = 0.45; a.over = a.slack = 0; a.reel = 0; a.len = Math.hypot(f.x - a.x, f.d); a.age = 0; a.cue = '';
+    this.emit('hooked', a, f); this.act(a, 'rest', 2.2);
   }
   stone(s) {
     const a = this.anglers.get(s); if (!a || a.stones < 1) return; const foes = [...this.anglers.values()].filter((b) => b !== a && b.state !== 'cast'); if (!foes.length) return this.emit('nostone', a);
     const b = foes.sort((p, q) => (q.state === 'fight') - (p.state === 'fight') || q.lb - p.lb)[0]; a.stones--;
-    if (b.state === 'fight') { b.fish.stamina = Math.min(1, b.fish.stamina + 0.25); b.tension = Math.min(0.85, b.tension + 0.25); this.cue(b, this.r() < 0.5 ? 'left' : 'right', 2.6); } else for (const f of this.fish) if (f.state !== 'fight' && Math.hypot(f.x - b.fly.x, f.d - b.fly.d) < 6) { this.scare(f, b.fly.x); f.by = null; }
+    if (b.state === 'fight') { b.fish.stamina = Math.min(1, b.fish.stamina + 0.25); b.tension = Math.min(0.85, b.tension + 0.2); this.act(b, 'run', 2.6); } else for (const f of this.fish) if (f.state !== 'fight' && Math.hypot(f.x - b.fly.x, f.d - b.fly.d) < 7) this.scare(f, b.fly.x, b.fly.d);
     this.emit('stone', a, b);
   }
   step(dt) {
     this.t += dt;
-    if (!this.moses && this.t > this.next && this.left > 25) { const k = { name: 'Old Moses', lb: [22, 22], d: [55, 85], n: 0, pull: 1.3 }; this.moses = this.spawn(k); this.moses.old = true; this.moses.stamina = this.tired ?? 1; this.moses.x = this.moses.tx = 0; this.gone = this.t + 55; this.emit('moses', null, this.moses); }
-    if (this.moses && this.moses.state === 'swim' && this.t > this.gone) { this.tired = this.moses.stamina; this.fish.splice(this.fish.indexOf(this.moses), 1); this.moses = null; this.next = this.t + 25; }
+    if (!this.moses && this.t > this.next && this.left > 25) {      // Old Moses swims in from upstream, so you see him coming
+      const k = { name: 'Old Moses', lb: [22, 22], d: [55, 85], n: 0, pull: 1.3 }; this.moses = this.add_fish(k, 0, -this.w / 2 - 4); this.moses.old = true; this.moses.stamina = this.tired ?? 1; this.moses.tx = 0; this.moses.td = this.moses.home[1]; this.moses.wait = 30; this.gone = this.t + 75; this.emit('moses', null, this.moses);
+    }
+    if (this.moses && this.moses.state === 'cruise' && this.t > this.gone) { this.moses.tx = this.w / 2 + 6; this.moses.wait = 9; if (this.moses.x > this.w / 2) { this.tired = this.moses.stamina; this.fish.splice(this.fish.indexOf(this.moses), 1); this.moses = null; this.next = this.t + 25; } }
+    for (const a of this.anglers.values()) if (a.state === 'drift') this.drift(a, dt);
     for (const f of this.fish) this.swim(f, dt);
-    for (const a of this.anglers.values()) { if (a.state === 'drift') this.drift(a, dt); else if (a.state === 'fight') this.fight(a, dt); }
+    for (const a of this.anglers.values()) if (a.state === 'fight') this.fight(a, dt);
+  }
+  // Fish turn like fish: a limited rate, a burst of the tail, then a glide.
+  steer(f, dt, speed, turn = 2.6) {
+    const dx = f.tx - f.x, dd = f.td - f.d, l = Math.hypot(dx, dd);
+    let want = 0; if (l > 0.15) { const h = Math.atan2(dx, dd), e = Math.atan2(Math.sin(h - f.h), Math.cos(h - f.h)); f.h += clamp(e, -turn * dt, turn * dt); want = speed * clamp(l / 1.5, 0.25, 1) * Math.max(0.15, Math.cos(e)); }
+    f.beat += dt * (1.2 + want); want *= 0.75 + 0.5 * Math.max(0, Math.sin(f.beat * 2)); f.v += (want - f.v) * Math.min(1, dt * 4);
+    f.x += Math.sin(f.h) * f.v * dt; f.d = Math.max(2.5, f.d + Math.cos(f.h) * f.v * dt); return l;
   }
   swim(f, dt) {
-    f.in = Math.min(1, f.in + dt); if (f.state === 'fight') return; let sp = f.old ? 0.75 : 0.6;
-    if (f.state === 'chase') { const a = this.anglers.get(f.by); if (!a || !a.fly) { f.state = 'swim'; f.by = null; } else { f.tx = a.fly.x; f.td = a.fly.d; sp = 1.5; if (Math.hypot(f.x - f.tx, f.d - f.td) < 0.35) { f.state = 'bite'; f.wait = 3; this.emit('bite', a, f); } } }
-    else if (f.state === 'bite') { f.wait -= dt; if (f.wait <= 0) { const a = this.anglers.get(f.by); f.by = null; f.state = 'swim'; f.fast = 1; this.wander(f); if (a) this.emit('missed', a, f); } return; }
-    else if ((f.wait -= dt) < 0) this.wander(f);
-    if (f.fast > 0) { f.fast -= dt; sp = 4; }
-    const dx = f.tx - f.x, dd = f.td - f.d, l = Math.hypot(dx, dd); if (l > 0.1) { const m = Math.min(l, sp * dt); f.x += dx / l * m; f.d += dd / l * m; const h = Math.atan2(dx, dd), e = Math.atan2(Math.sin(h - f.h), Math.cos(h - f.h)); f.h += e * Math.min(1, dt * 4); }
+    if (f.state === 'fight') return; f.shy -= dt;
+    const a = f.by === null ? null : this.anglers.get(f.by), fly = a && a.fly;
+    if (f.by !== null && !fly) { f.by = null; f.state = 'cruise'; this.wander(f); }
+    if (!fly) {
+      if (f.state === 'flee') { this.steer(f, dt, 5, 7); if ((f.t -= dt) < 0) { f.state = 'cruise'; this.wander(f); } return; }
+      this.steer(f, dt, f.old ? 1.3 : 0.8); if ((f.wait -= dt) < 0 && !(f.old && this.t > this.gone)) this.wander(f); return;
+    }
+    const gap = Math.hypot(f.x - fly.x, f.d - fly.d);
+    if (f.state === 'approach') { f.tx = fly.x; f.td = fly.d; this.steer(f, dt, gap > 4 ? 2.6 : 1, 3.4); if (gap < 1.5) { f.state = 'inspect'; f.t = 1 + this.r() * 1.6; f.side = this.r() < 0.5 ? -1 : 1; f.nibbles = this.r() < 0.6 ? 1 : 0; } }
+    else if (f.state === 'inspect') {                      // circles the fly, looking it over
+      const around = Math.atan2(f.x - fly.x, f.d - fly.d) + f.side * 0.9; f.tx = fly.x + Math.sin(around) * 1.2; f.td = fly.d + Math.cos(around) * 1.2; this.steer(f, dt, 1.1, 5); if ((f.t -= dt) < 0) { f.state = 'nibble'; f.t = 3; } }
+    else if (f.state === 'nibble') {                       // darts in; the first touch may only be a taste
+      f.tx = fly.x; f.td = fly.d; this.steer(f, dt, 2.4, 8); f.t -= dt;
+      if (gap < 0.45 || f.t < 0) { if (f.nibbles-- > 0) { f.state = 'inspect'; f.t = 0.7 + this.r() * 1.2; this.emit('nibble', a, f); } else { f.state = 'bite'; f.t = 1.9; this.emit('bite', a, f); } } }
+    else if (f.state === 'bite') { f.x += (fly.x - f.x) * Math.min(1, dt * 6); f.d += (fly.d - f.d) * Math.min(1, dt * 6); if ((f.t -= dt) <= 0) { this.scare(f, a.x, 0); this.emit('missed', a, f); } }
   }
   drift(a, dt) {
-    a.soak += dt; a.fly.x += dt * 0.15;                                                            // the current carries it downstream
-    if (!a.take) { if (a.soak > 4.5 && !a.told) { a.told = true; this.emit('nobite', a); } return; }
-    if (a.soak < 0.9 || this.fish.some((f) => f.by === a.s)) return;
-    let best = null, bd = 9; for (const f of this.fish) { if (f.state !== 'swim' || f.fast > 0) continue; const l = Math.hypot(f.x - a.fly.x, f.d - a.fly.d); if (l < bd) { bd = l; best = f; } }
-    if (!best && a.soak > 2.5) best = this.arrive(a.fly);
-    if (best && (a.soak > 3 || this.r() < dt * 1.6)) { best.state = 'chase'; best.by = a.s; this.emit('look', a, best); }
+    a.soak += dt; a.fly.x += dt * 0.15;                                                   // the current carries it downstream
+    // Moving the rod drags the fly: sideways swings it, drawing the rod back pulls it in.
+    // Measured over a quarter of a second, so the small shake of a held phone does not count.
+    const T = a.trail || (a.trail = []), [pa, ps] = T.length ? T[T.length - 1] : [a.rod, a.side], da = a.rod - pa, ds = a.side - ps;
+    T.push([a.rod, a.side, this.t]); while (T.length > 2 && this.t - T[1][2] > 0.25) T.shift();
+    a.fly.x += clamp(ds, -20, 20) * 0.035; if (da < 0) a.fly.d = Math.max(3, a.fly.d + clamp(da, -25, 0) * 0.04);
+    const moved = Math.hypot(a.rod - T[0][0], a.side - T[0][1]); a.motion = Math.max(0, moved - 2.5) / 0.25;
+    const mine = this.fish.find((f) => f.by === a.s);
+    a.rush = a.motion > STILL && a.soak > 1 ? a.rush + dt : Math.max(0, a.rush - dt * 2);
+    if (mine && mine.state !== 'bite' && a.rush > 0.35 && Math.hypot(mine.x - a.fly.x, mine.d - a.fly.d) < 5) { this.scare(mine, a.fly.x, a.fly.d); a.rush = 0; this.emit('spooked', a, mine); return; }
+    if (mine || a.soak < 1.2) return;
+    // Which fish can see it? A gentle twitch is noticed from further off.
+    const reach = SEE + (a.motion > 4 && a.motion < STILL ? 4 : 0) + Math.max(0, a.soak - 4) * 3;
+    let best = null, bd = reach; for (const f of this.fish) { if (f.state !== 'cruise' || f.shy > 0) continue; const l = Math.hypot(f.x - a.fly.x, f.d - a.fly.d); if (l < bd) { bd = l; best = f; } }
+    if (best && this.r() < dt * chance(a.dist) * (a.soak > 5 ? 2 : 1)) { best.state = 'approach'; best.by = a.s; this.emit('look', a, best); }
   }
-  // Empty water never stays empty: a fish of the size that lives at this distance turns up beside the fly.
-  arrive(fly) {
-    const k = KINDS.find((q) => fly.d < q.d[1]) || KINDS[KINDS.length - 1];
-    const far = this.fish.filter((f) => f.kind === k && f.state === 'swim' && !f.old).sort((p, q) => Math.abs(q.d - fly.d) - Math.abs(p.d - fly.d))[0]; if (!far) return null;
-    this.fish.splice(this.fish.indexOf(far), 1); const f = this.spawn(k); f.in = 0; f.x = clamp(fly.x + (this.r() - 0.5) * 8, -this.w / 2, this.w / 2); f.d = Math.max(4, fly.d + 2 + this.r() * 3); return f;
+  // The fight. The fish rests, runs and jumps. Wind while it rests, give way while it runs, lean against the run,
+  // lower the rod when it jumps. The line has to stay tight without ever getting too tight.
+  act(a, what, secs) {
+    a.act = what; a.actT = secs; a.actAge = 0;
+    if (what === 'run') { a.dir = a.fish.x > a.x + 14 ? -1 : a.fish.x < a.x - 14 ? 1 : this.r() < 0.5 ? -1 : 1; }
   }
-  twitch(s) { const a = this.anglers.get(s); if (!a || a.state !== 'drift') return; a.soak = Math.max(a.soak + 1.2, 1); if (!a.take && !a.twitched && this.r() < 0.25) a.take = true; a.twitched = true; }
-  // The fight is a string of cues. 'reel': wind it in. 'left'/'right': the fish runs, pull the rod that way. 'yank': it jumps, flick the rod up.
-  cue(a, cue, secs) { a.cue = cue; a.cueT = secs; a.age = 0; a.ok = false; if (cue === 'left' || cue === 'right') a.dir = cue === 'left' ? 1 : -1; this.emit('cue', a, a.fish); }
-  yank(s) {
-    const a = this.anglers.get(s); if (!a || a.state !== 'fight' || a.cue !== 'yank') return; const gain = Math.min(a.len - 2, 3 + a.len * 0.16);
-    this.move(a, -gain); a.fish.stamina = Math.max(0, a.fish.stamina - 0.2); a.idle = 0; a.tension = Math.max(0, a.tension - 0.3); this.emit('yanked', a, a.fish, gain); this.cue(a, 'reel', 2.5);
-    if (a.len < 3) this.catch(a);
-  }
-  move(a, by) { const f = a.fish, l = Math.hypot(f.x - a.x, f.d) || 1; a.len = clamp(l + by, 1.5, FAR + 4); f.x = clamp(a.x + (f.x - a.x) / l * a.len, -this.w / 2 - 3, this.w / 2 + 3); f.d = Math.max(0.6, f.d / l * a.len); }
-  next_cue(a) {
-    const f = a.fish;
-    if (a.cue !== 'reel') return this.cue(a, 'reel', 2 + this.r() * 1.2);
-    a.turn++; if (a.turn % 2 === 0 && this.r() < 0.75) return this.cue(a, 'yank', 2);
-    this.cue(a, this.r() < 0.5 ? 'left' : 'right', 1.6 + this.r() * (0.5 + f.stamina));
+  next_act(a) {
+    const f = a.fish, tired = f.stamina < 0.3;
+    if (a.act !== 'rest') return this.act(a, 'rest', 1.8 + this.r() * 1.6 + (tired ? 1.5 : 0));
+    if (!tired && a.len > 6 && this.r() < 0.24) return this.act(a, 'jump', 1.5);
+    this.act(a, 'run', 1.2 + this.r() * (0.6 + f.stamina * 1.6));
   }
   fight(a, dt) {
-    const f = a.fish, k = f.kind.pull, reel = clamp(a.reel, 0, 3); a.cueT -= dt; a.age += dt;
-    const grace = a.age < 0.7;                                                   // time to read the screen and react
-    let go = 0, load = -0.22;
-    if (a.cue === 'reel') { a.ok = reel > 0.3; go = a.ok ? -Math.min(reel, 1.6) * (4.6 - k * 1.9) * (1.15 - f.stamina * 0.3) * (1 + a.len / 35) : grace ? 0 : 0.4; f.stamina = Math.max(0, f.stamina - dt * 0.03); }
-    else if (a.cue === 'yank') { a.ok = false; if (reel > 0.3 && !grace) load = 0.15; }
-    else {
-      a.ok = a.cue === 'left' ? a.side < -14 : a.side > 14;
-      if (a.ok) { go = -0.8; f.stamina = Math.max(0, f.stamina - dt * 0.12 / k); } else if (!grace) { go = k * (1 + f.stamina * 1.6); load = 0.22; }
-      if (reel > 0.3 && !grace) load = 0.6;
-      f.x += a.dir * dt * (a.ok ? 0.5 : 1.8);                                    // you can see which way it is going
+    const f = a.fish, k = f.kind.pull, reel = clamp(a.reel, 0, 3); a.age += dt; a.actAge += dt; a.actT -= dt;
+    const grace = a.actAge < 0.6, strength = 0.45 + 0.55 * f.stamina, against = a.side * a.dir < -14;
+    let want, move = -reel * (2.3 - k) * (1 + a.len / 30), cue = 'reel';
+    if (a.act === 'run') {
+      cue = a.dir > 0 ? 'left' : 'right';
+      want = 0.42 + 0.22 * k * strength + reel * 0.36 - (against ? 0.14 : -0.06) + (a.rod > 65 ? 0.14 : 0);
+      move = move * 0.12 + k * 3.2 * strength * (against ? 0.3 : 1);                // it takes line
+      a.ok = against && reel < 0.35; f.x = clamp(f.x + a.dir * dt * (against ? 0.8 : 2.4), -this.w / 2, this.w / 2);
+      if (against) f.stamina = Math.max(0, f.stamina - dt * 0.11 / k);
+    } else if (a.act === 'jump') {
+      cue = 'bow'; const bowed = a.rod > 30; want = bowed ? 0.4 : 1.12; move *= 0.2; a.ok = bowed;
+    } else {
+      want = reel < 0.15 ? 0.08 : 0.36 + reel * 0.13 + 0.06 * k; a.ok = reel > 0.4 && a.tension < 0.85;
     }
-    this.move(a, go * dt); f.h = a.cue === 'left' ? 1.2 : a.cue === 'right' ? -1.2 : Math.PI;
-    a.tension = clamp(a.tension + load * dt, 0, 1); a.idle = a.ok ? 0 : a.idle + dt;
-    if (a.tension >= 1) return this.lose(a, 'snap'); if (a.idle > 9) return this.lose(a, 'slack'); if (a.len < 3) return this.catch(a);
-    if (a.cueT <= 0) { if (a.cue === 'yank') this.move(a, 2); this.next_cue(a); }
+    if (grace) { want = Math.min(want, 0.75); move = Math.min(move, 0); }
+    a.tension = clamp(a.tension + (want - a.tension) * Math.min(1, dt * (a.act === 'jump' ? 4 : 2.6)), 0, 1.05);
+    if (a.tension > 0.3 && a.tension < 0.85) f.stamina = Math.max(0, f.stamina - dt * 0.035);
+    a.len = Math.max(0, a.len + move * dt); this.place(a, a.len, dt);
+    f.h = a.act === 'run' ? Math.atan2(a.dir, 0.6) : Math.atan2(f.x - a.x, f.d) + Math.sin(a.age * 3) * 0.5; f.v = a.act === 'run' ? 3 : 0.7;
+    a.over = a.tension >= 0.99 ? a.over + dt : Math.max(0, a.over - dt); a.slack = a.tension < 0.18 ? a.slack + dt : Math.max(0, a.slack - dt * 2);
+    if (a.over > 0.45) return this.lose(a, 'snap'); if (a.slack > 3.5) return this.lose(a, 'slack'); if (a.len < 3) return this.catch(a);
+    if (cue !== a.cue) { a.cue = cue; this.emit('cue', a, f); }
+    if (a.actT <= 0) this.next_act(a);
   }
-  lose(a, why) { const f = a.fish; f.state = 'swim'; f.by = null; f.fast = 1.5; this.wander(f); if (f.old) { this.gone = Math.max(this.gone, this.t + 25); } a.state = 'cast'; a.fly = null; a.fish = null; this.emit(why, a, f); }
-  catch(a) { const f = a.fish, lb = f.lb * (this.rise ? 2 : 1); a.lb += lb; a.caught++; a.big = Math.max(a.big, f.lb); a.stones = Math.min(3, a.stones + 1); a.state = 'cast'; a.fly = null; a.fish = null; this.fish.splice(this.fish.indexOf(f), 1); if (f.old) { this.moses = null; this.next = 1e9; } else this.spawn(f.kind); this.emit('catch', a, f, lb); }
+  // keep the fish on the end of a.len metres of line
+  place(a, len) { const f = a.fish, ang = Math.atan2(f.x - a.x, Math.max(0.5, f.d)); f.x = a.x + Math.sin(ang) * len; f.d = Math.max(2, Math.cos(ang) * len); }
+  lose(a, why) { const f = a.fish; a.state = 'cast'; a.fly = null; a.fish = null; this.scare(f, a.x, 0); if (f.old) this.gone = Math.max(this.gone, this.t + 25); this.emit(why, a, f); }
+  catch(a) {
+    const f = a.fish, lb = f.lb * (this.rise ? 2 : 1); a.lb += lb; a.caught++; a.big = Math.max(a.big, f.lb); a.stones = Math.min(3, a.stones + 1); a.state = 'cast'; a.fly = null; a.fish = null; this.fish.splice(this.fish.indexOf(f), 1);
+    if (f.old) { this.moses = null; this.next = 1e9; } else this.add_fish(f.kind, f.home[0], (this.r() < 0.5 ? -1 : 1) * (this.w / 2 + 4));     // another swims in from the side
+    this.emit('catch', a, f, lb);
+  }
 }
 // A computer rival for solo play, using the same rules.
 export class Rival {
   constructor(river, s, random = Math.random) { this.rv = river; this.s = s; this.r = random; this.wait = 6; this.react = 0; }
   step(dt) {
     const a = this.rv.anglers.get(this.s); this.wait -= dt;
-    if (a.state === 'cast' && this.wait < 0) { const fs = this.rv.fish.filter((f) => f.state === 'swim' && f.d < 70), f = fs[Math.floor(this.r() * fs.length)]; if (!f) return; const dx = f.x + (this.r() - 0.5) * 3 - a.x, d = f.d + (this.r() - 0.5) * 3; this.rv.land(this.s, Math.hypot(dx, d), Math.atan2(dx, d), 0.7); this.rv.emit('npccast', a); this.wait = 11; this.react = 0; }
-    else if (a.state === 'drift') { if (this.rv.fish.some((f) => f.by === this.s && f.state === 'bite')) { this.react += dt; if (this.react > 0.55) { this.react = 0; if (this.r() < 0.62) this.rv.strike(this.s); } } else if (this.wait < 0) { this.rv.pickUp(this.s); this.wait = 3; } }
-    else if (a.state === 'fight') { const slow = a.age < 0.8; a.side = slow ? 0 : a.cue === 'left' ? -25 : a.cue === 'right' ? 25 : 0; a.reel = !slow && a.cue === 'reel' ? 0.8 : 0; if (!slow && a.cue === 'yank' && this.r() < dt * 0.8) this.rv.yank(this.s); this.wait = 6; }
+    if (a.state === 'cast' && this.wait < 0) { const fs = this.rv.fish.filter((f) => f.state === 'cruise' && f.d < 70), f = fs[Math.floor(this.r() * fs.length)]; if (!f) return; const dx = f.x + (this.r() - 0.5) * 7 - a.x, d = f.d + (this.r() - 0.5) * 7; a.rod = 40; a.side = 0; this.rv.land(this.s, Math.hypot(dx, d), Math.atan2(dx, d), 0.7); this.rv.emit('npccast', a); this.wait = 16; this.react = 0; }
+    else if (a.state === 'drift') { if (this.rv.fish.some((f) => f.by === this.s && f.state === 'bite')) { this.react += dt; if (this.react > 0.6) { this.react = 0; if (this.r() < 0.6) this.rv.strike(this.s); } } else if (this.wait < 0 && !this.rv.fish.some((f) => f.by === this.s)) { this.rv.pickUp(this.s); this.wait = 3; } }
+    else if (a.state === 'fight') { const slow = a.actAge < 0.8; a.side = slow ? 0 : a.act === 'run' ? -25 * a.dir : 0; a.rod = a.act === 'jump' && !slow ? 45 : 15; a.reel = a.act === 'rest' && !slow ? 0.9 : 0; this.wait = 6; }
     if (a.stones > 0 && this.r() < dt * 0.05) this.rv.stone(this.s);
   }
 }
