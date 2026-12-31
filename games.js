@@ -13,6 +13,7 @@ window.GAMES = [
   { id: 'archery', name: 'Archery duel', max: 4, blurb: 'Draw, hold steady, let go. Wind and a tiring arm push you off.', move: 'Point to aim, hold to draw, let go to shoot', pad: 'pad.html' },
   { id: 'darts', name: 'Darts', max: 4, blurb: '501. Settle on your spot and flick.', move: 'Point to aim, hold, flick forward', pad: 'pad.html' },
   { id: 'sword', name: 'Sword clash', max: 2, blurb: '3D duel. Cut, block and step around. Alone, fight the black knight.', move: 'Your phone is the sword', pad: 'pad.html' },
+  { id: 'glow', name: 'Glowblade', max: 4, blurb: 'Neon rhythm swords. Swipe the way each arrow points, on the beat.', move: 'Your phone is a light sword: swipe with the arrows', pad: 'pad.html' },
   { id: 'derby', name: 'Home run derby', max: 4, blurb: 'A friend picks the spot and pitches. Swing, and field what gets hit.', move: 'Your phone is the bat, or the pitching arm', pad: 'pad.html' },
   { id: 'bomb', name: 'Bomb Squad', max: 4, blurb: 'Co-op. One has the cutters, the others have the manual. Talk fast.', move: 'Point to move, hold to cut, twist the dial', pad: 'pad.html' },
   { id: 'surgery', name: 'Surgery Panic', max: 4, blurb: 'Co-op. Stitch, clamp and yank out rubber ducks before they twitch.', move: 'Point to move, hold to use your tool', pad: 'pad.html' },
