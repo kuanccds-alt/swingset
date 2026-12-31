@@ -51,7 +51,7 @@ export function makeView(canvas) {
   const rimShape = hex(0.72); rimShape.holes.push(hex(0.63)); const rimGeo = new THREE.ShapeGeometry(rimShape);
   const arrow = new THREE.Shape(); [[0.46, 0], [0.02, 0.42], [0.02, 0.17], [-0.42, 0.17], [-0.42, -0.17], [0.02, -0.17], [0.02, -0.42]].forEach(([x, y], i) => arrow[i ? 'lineTo' : 'moveTo'](x, y)); arrow.closePath();
   const arrowGeo = new THREE.ShapeGeometry(arrow);
-  const bodyMat = COLORS.map((c) => basic(c, 0.22)), rimMat = COLORS.map((c) => basic(c, 1.9)), white = basic('#ffffff', 1.25);
+  const bodyMat = COLORS.map((c) => basic(c, 0.3, { transparent: true, opacity: 0.4, depthWrite: false })), rimMat = COLORS.map((c) => basic(c, 1.1)), white = basic('#ffffff', 0.9, { transparent: true, opacity: 0.92 });
   function crystal(d) {
     const g = new THREE.Group(), body = new THREE.Mesh(bodyGeo, bodyMat[d]), rim = new THREE.Mesh(rimGeo, rimMat[d]), ar = new THREE.Mesh(arrowGeo, white);
     body.position.z = -0.16; rim.position.z = 0.07; ar.position.z = 0.09; ar.rotation.z = ANGLE[d]; g.add(body, rim, ar); scene.add(g); return g;
@@ -66,7 +66,7 @@ export function makeView(canvas) {
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 60), add(p.color, 0.5, 0.16)); strip.rotation.x = -Math.PI / 2; strip.position.set(0, 0.02, -28); root.add(strip);
       for (const s of [-0.97, 0.97]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 60), basic(p.color, 1.7)); rail.position.set(s, 0.04, -28); root.add(rail); }
       const ringShape = hex(0.88); ringShape.holes.push(hex(0.8));
-      const ring = new THREE.Mesh(new THREE.ShapeGeometry(ringShape), add('#ffffff', 1, 0.6)); ring.position.set(0, HIT_Y, -0.02); root.add(ring);
+      const ring = new THREE.Mesh(new THREE.ShapeGeometry(ringShape), add('#ffffff', 0.8, 0.4)); ring.position.set(0, HIT_Y, -0.02); root.add(ring);
       // the blade: a hot white core inside a soft coloured sheath, pointing wherever the phone points
       const blade = new THREE.Group(); blade.position.set(x, 0.55, 1.1); scene.add(blade);
       const core = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 1.15, 4, 10), basic('#ffffff', 1.6)); core.position.y = 0.75;
@@ -83,7 +83,7 @@ export function makeView(canvas) {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); const k = Math.min(1, 1600 / w); fx.size(Math.round(w * k), Math.round(h * k));
     camera.aspect = w / h; const shift = w / h > 1.2 ? aside : 0; if (shift) camera.setViewOffset(w, h, -w * shift, 0, w, h); else camera.clearViewOffset();
     const half = (Math.max(1, lanes.length) * GAP / 2 + 1.1) / (1 - shift * 1.6), tan = Math.tan(camera.fov * Math.PI / 360);
-    const dist = Math.max(5.4, half / (tan * camera.aspect)); camera.position.set(0, 2.4 + dist * 0.16, dist); camera.lookAt(0, 1.45, -4); camera.updateProjectionMatrix();
+    const dist = Math.max(5.4, half / (tan * camera.aspect)); camera.position.set(0, 3.1 + dist * 0.24, dist); camera.lookAt(0, 0.95, -4); camera.updateProjectionMatrix();
   }
   addEventListener('resize', frame);
 
@@ -94,8 +94,8 @@ export function makeView(canvas) {
   function slash(i, angle, color, big) {
     const l = lanes[i]; if (!l) return;
     const g = new THREE.Group(); g.position.set(l.x, HIT_Y, 0.25); g.rotation.z = angle;
-    const arc = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.5 + (big ? 0.2 : 0.09), 40, 1, -0.72, 1.44), add(color || l.color, big ? 3 : 1.8, 0.9)); arc.position.x = -1.5; g.add(arc);
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(2.3, big ? 0.09 : 0.045), add('#ffffff', 2, 0.9)); g.add(line);
+    const arc = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.5 + (big ? 0.2 : 0.09), 40, 1, -0.72, 1.44), add(color || l.color, big ? 1.6 : 1.2, 0.7)); arc.position.x = -1.5; g.add(arc);
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(2.3, big ? 0.09 : 0.045), add('#ffffff', 1.1, 0.7)); g.add(line);
     scene.add(g); bits.push({ mesh: g, v: new THREE.Vector3(Math.cos(angle) * 2.4, Math.sin(angle) * 2.4, 0), spin: null, t: 0, life: 0.24, grav: 0, fade: true });
   }
   function shatter(i, note, angle) {
@@ -103,10 +103,10 @@ export function makeView(canvas) {
     const m = l.notes.get(note); if (m) { scene.remove(m); l.notes.delete(note); }
     const z = m ? Math.min(0.2, m.position.z) : 0, c = COLORS[note.d];
     for (const s of [0, 1]) {                                // two halves, cut along the swipe
-      const h = new THREE.Mesh(halfGeo[s], add(c, 1.6, 0.95)); h.position.set(l.x, HIT_Y, z); h.rotation.z = angle;
+      const h = new THREE.Mesh(halfGeo[s], add(c, 1.1, 0.75)); h.position.set(l.x, HIT_Y, z); h.rotation.z = angle;
       const side = (s ? -1 : 1) * 3.2; throwBit(h, -Math.sin(angle) * side + Math.cos(angle) * 1.5, Math.cos(angle) * side + 1.5, 1, (s ? -5 : 5), 0.6, 9, true);
     }
-    for (let k = 0; k < 16; k++) { const s = new THREE.Mesh(sparkGeo, add(c, 2.6, 1)); s.position.set(l.x, HIT_Y, z); const a = angle + (Math.random() - 0.5) * 1.6, v = 2 + Math.random() * 6; throwBit(s, Math.cos(a) * v, Math.sin(a) * v, (Math.random() - 0.3) * 4, 8, 0.55, 7, true); }
+    for (let k = 0; k < 16; k++) { const s = new THREE.Mesh(sparkGeo, add(c, 1.6, 0.9)); s.position.set(l.x, HIT_Y, z); const a = angle + (Math.random() - 0.5) * 1.6, v = 2 + Math.random() * 6; throwBit(s, Math.cos(a) * v, Math.sin(a) * v, (Math.random() - 0.3) * 4, 8, 0.55, 7, true); }
   }
   function miss(i, note) { const l = lanes[i]; if (!l) return; l.bad = 1; const m = l.notes.get(note); if (m) { m.userData.gone = true; } }
 
@@ -128,7 +128,7 @@ export function makeView(canvas) {
         l.blade.quaternion.slerp(l.want, Math.min(1, dt * 22));
         l.pulse = Math.max(0, l.pulse - dt * 4); l.bad = Math.max(0, l.bad - dt * 3);
         l.ring.scale.setScalar(1 + l.pulse * 0.16 + beat * 0.03);
-        l.ring.material.color.set(l.bad > 0 ? '#ff2540' : '#ffffff').multiplyScalar(0.8 + l.pulse * 0.6 + l.bad);
+        l.ring.material.color.set(l.bad > 0 ? '#ff2540' : '#ffffff').multiplyScalar(0.7 + l.pulse * 0.4 + l.bad);
         const t = tracks && tracks[i];
         if (!t || now === null) { l.notes.forEach((m) => scene.remove(m)); l.notes.clear(); return; }
         const reach = approach * 1.15;

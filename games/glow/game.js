@@ -1,11 +1,14 @@
 import { $, el, clamp, connect, slots, color, nameOf } from '../../shared/kit.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { SONGS, DIRS, COLORS, build, Track } from './songs.js';
-import { score as compose, Player, fx, latency, unlock, running } from './music.js';
+import { score as compose, Player, FilePlayer, decode, load, fx, latency, unlock, running } from './music.js';
+import { analyse, myChart } from './mytrack.js';
 import { makeView } from './view.js';
 
 const view = makeView($('c'));
-let phase = 'menu', pick = 0, song = SONGS[0], chart = build(song), who = [], tracks = null, player = null, t0 = 0, laneKey = '';
+let phase = 'menu', pick = 0, song = SONGS[0], who = [], tracks = null, player = null, t0 = 0, laneKey = '', ready = false;
+let games = 0, seed = Math.floor(Math.random() * 1e6), chart = build(song, seed);
+const songs = [...SONGS];                                       // grows by one when somebody brings their own
 const ARROWS = ['↑', '→', '↓', '←'];
 const songTime = () => (performance.now() - t0) / 1000 - latency();
 
@@ -48,14 +51,32 @@ function refresh() {
   if (phase === 'play' || phase === 'count') return;
   const here = slots(); const key = here.map((s) => s + nameOf(s) + color(s)).join();
   if (key !== laneKey) { laneKey = key; who = here; view.setLanes(who.map((s) => ({ color: color(s) }))); makeTags(); }
-  $('go').disabled = !here.length; $('go').textContent = !here.length ? 'Waiting for a phone to join' : phase === 'over' ? 'Play again' : 'Start the song';
+  $('go').disabled = !here.length || !ready; $('go').textContent = !ready ? 'Tuning the instruments…' : !here.length ? 'Waiting for a phone to join' : phase === 'over' ? 'Play again' : 'Start the song';
 }
+// a fresh deal of arrows for the chosen song
+function deal() { seed++; chart = song.buffer ? myChart(song.analysis, song.buffer.duration, song.level, seed) : build(song, seed); }
 function choose(i) {
-  pick = (i + SONGS.length) % SONGS.length; song = SONGS[pick]; chart = build(song); view.sky(song.sky[1]);
+  if (phase !== 'menu' && phase !== 'over') return;
+  pick = (i + songs.length) % songs.length; song = songs[pick]; deal(); view.sky(song.sky);
   [...$('songs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === pick));
+  $('levels').hidden = !song.buffer; if (song.buffer) [...$('levels').children].forEach((b) => b.setAttribute('aria-pressed', b.textContent === song.level));
   tellAll();
 }
-$('songs').append(...SONGS.map((s, i) => { const b = el('button'); b.append(el('b', '', s.name), el('span', '', s.level)); b.onclick = () => choose(i); return b; }));
+function button(s, i) { const b = el('button'), t = el('b', '', s.name); if (s.by) t.append(el('small', '', s.by)); b.append(t, el('span', '', s.level)); b.onclick = () => choose(i); return b; }
+$('songs').append(...songs.map(button));
+// your own music: read and timed here in the browser, never uploaded
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  $('own').textContent = 'Listening for the beat…';
+  try {
+    const buffer = await decode(await f.arrayBuffer()), mono = buffer.getChannelData(0), analysis = analyse(mono, buffer.sampleRate);
+    const mine = { name: f.name.replace(/\.[^.]+$/, '').slice(0, 30), level: 'Medium', sky: '#19d3ff', approach: 2, buffer, analysis };
+    if (songs.length > SONGS.length) { songs.pop(); $('songs').lastChild.remove(); }
+    songs.push(mine); $('songs').append(button(mine, songs.length - 1)); $('own').textContent = 'Play a different file of yours'; choose(songs.length - 1);
+  } catch (e) { console.warn(e); $('own').textContent = "That file wouldn't play. Try an MP3."; }
+  $('file').value = '';
+};
+$('levels').append(...['Easy', 'Medium', 'Hard'].map((level) => { const b = el('button', '', level); b.onclick = () => { song.level = level; $('songs').lastChild.lastChild.textContent = level; choose(pick); }; return b; }));
 
 function tell(s) {
   const menu = phase === 'menu' || phase === 'over', i = who.indexOf(s), t = tracks && tracks[i];
@@ -68,9 +89,10 @@ function tell(s) {
 const tellAll = () => slots().forEach(tell);
 
 function start() {
-  if (!slots().length || (phase !== 'menu' && phase !== 'over')) return;
+  if (!ready || !slots().length || (phase !== 'menu' && phase !== 'over')) return;
+  if (games++) deal();
   unlock(); phase = 'menu'; laneKey = ''; refresh(); phase = 'count';
-  tracks = who.map(() => new Track(chart.notes)); player = new Player(compose(song, chart));
+  tracks = who.map(() => new Track(chart.notes)); if (player && player.stop) player.stop(); player = song.buffer ? new FilePlayer(song.buffer) : new Player(compose(song, chart));
   t0 = performance.now() + 2200; $('setup').hidden = $('result').hidden = true; $('progress').hidden = false;
   who.forEach((s, i) => callout(i, 'Get ready', color(s))); fx('ready'); tellAll(); hud();
 }
@@ -93,7 +115,7 @@ function hud() {
   tracks.forEach((t, i) => { const g = tags[i]; if (!g) return; g.pts.textContent = t.score.toLocaleString('en-US'); g.combo.textContent = t.combo > 1 ? `${t.combo} streak${t.mult > 1 ? `  ×${t.mult}` : ''}` : ''; });
 }
 function finish() {
-  phase = 'over';
+  phase = 'over'; if (player.stop) player.stop();
   const top = Math.max(...tracks.map((t) => t.score));
   const order = tracks.map((t, i) => ({ t, s: who[i] })).sort((a, b) => b.t.score - a.t.score);
   if (who.length > 1 && top > 0) link.win(who.filter((s, i) => tracks[i].score === top));
@@ -124,4 +146,5 @@ requestAnimationFrame(function step(ms) {
   place();
 });
 view.setLanes([]); choose(0); refresh();
+load((k) => { if (k >= 1) { ready = true; refresh(); } });
 window.glowTest = { start, choose, get state() { return { phase, now: phase === 'play' || phase === 'count' ? songTime() : null, who, tracks: tracks && tracks.map((t) => ({ score: t.score, combo: t.combo, lag: t.lag, ...t.count })), notes: chart.notes, end: chart.end }; }, jump(secs) { t0 -= secs * 1000; } };

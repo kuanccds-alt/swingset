@@ -1,45 +1,70 @@
-// The three tracks: each arrow is also a note of the tune. No DOM, so it can be tested on its own.
+// Turns a tune into arrows, and scores them. No DOM, so it can be tested on its own.
 // Directions: 0 up, 1 right, 2 down, 3 left.
+import { TUNES } from './tunes.js';
 export const ANGLE = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
 export const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 export const COLORS = ['#19e6ff', '#ffb81f', '#ff2fb4', '#7dff3c'];
 export const WINDOW = { perfect: 0.12, good: 0.27 };
 const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const matches = (angle, d) => off(angle, ANGLE[d]) < 62 * Math.PI / 180;      // generous: diagonals count for both
+export const SONGS = TUNES.map((t) => ({ ...t, approach: t.level === 'Easy' ? 2.3 : t.level === 'Medium' ? 2 : 1.8 }));
 
-// beats within a bar (4 beats) where an arrow falls, per section
-const R = {
-  easy: { a: [[0], [0, 2], [0], [0, 2]], b: [[0, 2], [0, 2], [0, 2], [0]] },
-  mid: { a: [[0, 2], [0, 1, 2], [0, 2], [0, 2, 3]], b: [[0, 1, 2, 3], [0, 2], [0, 1, 2], [0, 2, 3]] },
-  hard: { a: [[0, 1, 2], [0, 1.5, 2, 3], [0, 1, 2], [0, 1, 2, 2.5]], b: [[0, 1, 2, 2.5, 3], [0, 1.5, 2, 3.5], [0, 0.5, 1, 2, 3], [0, 1, 2, 3]] },
-};
-// swipes flow best when each one undoes the last, so phrases are built from there-and-back pairs
-const PHRASES = [[3, 1, 3, 1], [2, 0, 2, 0], [3, 1, 2, 0], [1, 3, 0, 2], [2, 0, 3, 1], [3, 3, 1, 1], [2, 2, 0, 0], [1, 3, 2, 0]];
-export const SONGS = [
-  { id: 'lantern', name: 'Paper Lanterns', level: 'Easy', bpm: 92, root: 57, chords: [0, -4, 3, -2], form: 'ia a b a b', rhythm: 'easy', approach: 2.4, seed: 4, sky: ['#1a0b3d', '#ff4fa0'] },
-  { id: 'tram', name: 'Night Tram', level: 'Medium', bpm: 112, root: 52, chords: [0, 0, -4, -2], form: 'ia a b a b b', rhythm: 'mid', approach: 2.0, seed: 9, sky: ['#04163a', '#19d3ff'] },
-  { id: 'comet', name: 'Comet Run', level: 'Hard', bpm: 128, root: 54, chords: [0, -5, -2, -4], form: 'ia b a b b', rhythm: 'hard', approach: 1.8, seed: 2, sky: ['#14062e', '#ff7a2f'] },
-];
-const rand = (s) => () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
-const SCALE = [0, 3, 5, 7, 10, 12, 15];
-export function build(song) {
-  const beat = 60 / song.bpm, rnd = rand(song.seed * 7919), notes = [], bars = [];
-  const sections = song.form.replace(/ /g, '').split('');
-  let bar = 0, phrase = PHRASES[0], k = 0;
-  for (const sec of sections) {
-    const len = sec === 'i' ? 2 : 4;
-    for (let b = 0; b < len; b++, bar++) {
-      const chord = song.chords[bar % 4];
-      bars.push({ t: bar * 4 * beat, chord, sec });
-      if (sec === 'i') continue;
-      for (const at of R[song.rhythm][sec][b]) {
-        if (k % 4 === 0) phrase = PHRASES[Math.floor(rnd() * (song.rhythm === 'easy' ? 3 : PHRASES.length))];
-        const d = phrase[k % 4]; k++;
-        notes.push({ t: (bar * 4 + at) * beat, d, midi: song.root + 12 + chord + SCALE[(d * 2 + b + (sec === 'b' ? 2 : 0)) % SCALE.length] });
-      }
+const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+export const midiOf = (n) => { const m = /^([A-G]#?)(\d)$/.exec(n); if (!m) throw new Error('note ' + n); return 12 * (+m[2] + 1) + PC[m[1]]; };
+export function chordOf(c) {
+  const m = /^([A-G]#?)(m?)(7?)$/.exec(c); if (!m) throw new Error('chord ' + c);
+  return { root: PC[m[1]], notes: [0, m[2] ? 3 : 4, 7, ...(m[3] ? [10] : [])] };
+}
+const bars = (tune) => tune.split('|').map((bar) => { let at = 0; return bar.trim().split(/\s+/).map((tok) => { const [n, len = '1'] = tok.split(':'); const o = { at, len: +len, midi: n === '-' ? null : midiOf(n) }; at += o.len; return o; }); });
+
+// ---- arrows ----
+// Every run of four arrows without three of a kind in a row: a little over two hundred phrases, dealt like cards.
+export const PHRASES = [];
+for (let i = 0; i < 256; i++) { const p = [i >> 6 & 3, i >> 4 & 3, i >> 2 & 3, i & 3]; if (!((p[0] === p[1] && p[1] === p[2]) || (p[1] === p[2] && p[2] === p[3]))) PHRASES.push(p); }
+const opposite = (a, b) => (a ^ b) === 2;
+// Easy songs keep to there-and-back pairs and doubles, so there is always a natural way back.
+const GENTLE = PHRASES.filter(([a, b, c, d]) => (a === b || opposite(a, b)) && (c === d || opposite(c, d)));
+export const random = (s) => { let x = (s % 2147483646) + 1; return () => { x = (x * 48271) % 2147483647; return x / 2147483647; }; };
+function dealer(pool, rnd) {
+  let deck = [];
+  return () => { if (!deck.length) { deck = pool.slice(); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } } return deck.pop(); };
+}
+// Gives each time an arrow. A new order every game.
+export function arrows(times, level, seed, approachBeat = 0.5) {
+  const rnd = random(seed), deal = dealer(level === 'Easy' ? GENTLE : PHRASES, rnd), out = [];
+  let phrase = [], k = 4, last = null, prevT = -9;
+  for (const t of times) {
+    if (k >= phrase.length) {
+      // sometimes answer the last phrase with its mirror image, which feels like part of the tune
+      phrase = phrase.length && rnd() < 0.25 ? phrase.map((d) => (d % 2 ? 4 - d : d)) : deal(); k = 0;
     }
+    let d = phrase[k++];
+    if (t - prevT < approachBeat * 0.8 && d === last) d = (d + 2) % 4;          // too quick to swipe the same way twice
+    out.push(d); last = d; prevT = t;
   }
-  return { beat, notes, bars, end: bar * 4 * beat + 1.6 };
+  return out;
+}
+const GAP = { Easy: [1.9, 0.95], Medium: [0.95, 0.48], Hard: [0.7, 0.34] };     // fewest seconds between arrows: opening, later
+export function build(song, seed = 1) {
+  const beat = 60 / song.bpm, plan = [], times = [];
+  let t = 0, n = 0;
+  for (const [name, a, b, octave] of song.form) {
+    if (name === 'intro') { const first = song.parts[song.form[1][0]].chords.split(' '); for (let i = 0; i < a; i++, t += 4 * beat) plan.push({ t, intro: true, big: false, lead: 'piano', notes: [], chords: first[i % first.length].split('_').map(chordOf), first: i === 0, last: i === a - 1 }); continue; }
+    const part = song.parts[name], mel = bars(part.tune), chords = part.chords.split(' ');
+    const [shortest, short] = GAP[song.level], gap = n++ === 0 ? shortest : short;
+    mel.forEach((bar, i) => {
+      const notes = bar.filter((x) => x.midi !== null).map((x) => ({ at: x.at, len: x.len, midi: x.midi + 12 * (octave || 0) }));
+      plan.push({ t, intro: false, big: b === 'big', lead: a, notes, chords: chords[i].split('_').map(chordOf), first: i === 0, last: i === mel.length - 1 });
+      // arrows follow the tune, thinned to what the level can swipe; long notes are filled from the beat
+      const want = notes.map((x) => x.at);
+      if (song.level !== 'Easy') for (let q = 0; q < 4; q++) if (!notes.some((x) => Math.abs(x.at - q) < 0.6) && (song.level === 'Hard' || q % 2 === 0)) want.push(q);
+      for (const at of want.sort((x, y) => x - y)) { const when = t + at * beat; if (!times.length || when - times[times.length - 1] >= gap - 0.01) times.push(when); }
+      t += 4 * beat;
+    });
+  }
+  plan.push({ t, outro: true, big: true, lead: 'piano', notes: [], chords: plan[plan.length - 1].chords.slice(-1), first: true, last: true });
+  const d = arrows(times, song.level, seed * 31 + song.bpm, beat);
+  return { beat, plan, notes: times.map((when, i) => ({ t: when, d: d[i] })), end: t + 4 * beat + 0.4 };
 }
 
 // Scoring for one player on one chart. Times are seconds into the song.

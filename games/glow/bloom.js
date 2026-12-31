@@ -4,9 +4,9 @@ const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,
 export function bloom(renderer) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), qs = new THREE.Scene(); qs.add(quad); quad.frustumCulled = false;
   const sm = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 v;' + fs, uniforms, depthTest: false, depthWrite: false });
-  const bright = sm('uniform sampler2D t; void main(){ vec3 c = texture2D(t, v).rgb; float m = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.55, 1.2, m), 1.); }', { t: { value: null } });
+  const bright = sm('uniform sampler2D t; void main(){ vec3 c = texture2D(t, v).rgb; float m = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.7, 1.5, m), 1.); }', { t: { value: null } });
   const blur = sm('uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = texture2D(t, v).rgb * .227; c += (texture2D(t, v + d * 1.385).rgb + texture2D(t, v - d * 1.385).rgb) * .316; c += (texture2D(t, v + d * 3.231).rgb + texture2D(t, v - d * 3.231).rgb) * .07; gl_FragColor = vec4(c, 1.); }', { t: { value: null }, d: { value: new THREE.Vector2() } });
-  const mix = sm('uniform sampler2D s, a, b; void main(){ vec3 c = texture2D(s, v).rgb + texture2D(a, v).rgb * .85 + texture2D(b, v).rgb * 1.1; c = c / (1. + max(vec3(0.), c - .8) * .6); vec2 e = v - .5; c *= 1. - dot(e, e) * .45; gl_FragColor = vec4(pow(c, vec3(1. / 2.2)), 1.); }', { s: { value: null }, a: { value: null }, b: { value: null } });
+  const mix = sm('uniform sampler2D s, a, b; void main(){ vec3 c = texture2D(s, v).rgb + texture2D(a, v).rgb * .45 + texture2D(b, v).rgb * .45; c = c / (1. + max(vec3(0.), c - .8) * .6); vec2 e = v - .5; c *= 1. - dot(e, e) * .45; gl_FragColor = vec4(pow(c, vec3(1. / 2.2)), 1.); }', { s: { value: null }, a: { value: null }, b: { value: null } });
   const rt = (samples) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples, depthBuffer: !!samples });
   const main = rt(4), lv = [[rt(0), rt(0), 4], [rt(0), rt(0), 10]];
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(qs, cam); };
