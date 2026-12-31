@@ -1,4 +1,4 @@
-import { $, onSample, send, live, sound, sensor, touch, pad } from '../../shared/simplepad.js';
+import { $, onSample, send, live, sensor, touch, pad } from '../../shared/simplepad.js';
 import { heading } from '../../shared/aim.js';
 import { mul, axisAngle, rot, unit } from '../../shared/swing.js';
 import { Swipe } from './swipe.js';
@@ -30,7 +30,6 @@ function cut(a, speed, age) {
   const d = nearest(a, ways);
   $('last').textContent = ARROWS[d]; $('last').style.color = COLORS[d];
   clearTimeout(shown); shown = setTimeout(() => ($('last').textContent = ''), 450);
-  sound('whoosh', Math.min(1, speed / 12));
 }
 onSample((s, t) => {
   q = s; if (!h) centre(false);

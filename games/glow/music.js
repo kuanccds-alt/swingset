@@ -12,7 +12,7 @@ function context() {
   if (ac) return ac;
   ac = new (window.AudioContext || window.webkitAudioContext)();
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ac.destination);
-  out = ac.createGain(); out.gain.value = 0.68; out.connect(comp);
+  out = ac.createGain(); out.gain.value = 0.6; out.connect(comp);
   // a room: decaying noise as its echo
   verb = ac.createConvolver(); const len = ac.sampleRate * 1.6 | 0, ir = ac.createBuffer(2, len, ac.sampleRate);
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
@@ -106,11 +106,9 @@ export class FilePlayer {
   }
   stop() { try { if (this.src) this.src.stop(); } catch (e) {} }
 }
-export function fx(name, p = 0) {
+export function fx(name) {
   if (!running()) return; const t = ac.currentTime;
-  if (name === 'cut') { hit('hat', t, 0.5, 1.7 + p * 0.4); play('xylo', 96, t, 0.05, 0.22 + p * 0.15); }
-  else if (name === 'swish') hit('shaker', t, 0.25, 0.7);
-  else if (name === 'miss') hit('tom1', t, 0.3, 0.6);
+  if (name === 'miss') hit('tom1', t, 0.3, 0.6);
   else if (name === 'ready') { play('xylo', 79, t, 0.2); play('xylo', 86, t + 0.09, 0.3); }
   else if (name === 'win') [60, 64, 67, 72].forEach((m, i) => { play('trumpet', m + 12, t + i * 0.13, i === 3 ? 0.9 : 0.12); play('piano', m, t + i * 0.13, 0.8); });
 }

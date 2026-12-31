@@ -18,7 +18,7 @@ body{background:#05020f}
 #setup{background:linear-gradient(90deg,rgba(5,2,15,.92) 28%,rgba(5,2,15,0) 68%);align-items:safe center;overflow:auto;pointer-events:none}
 #setup .in{pointer-events:auto;max-width:520px;gap:10px}
 #setup h1{font-size:clamp(44px,5.4vw,88px);text-shadow:0 0 24px #ff2fb4,0 0 60px #7a2cff}
-#setup #songs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#setup #songs{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:max(150px,calc(100vh - 560px));overflow:auto;padding:3px;flex-wrap:nowrap}
 #songs b small{display:block;font-weight:500;font-size:12px;opacity:.75}
 #songs button{align-items:center;font-size:15px;padding:8px 12px!important}
 .own{font-weight:700;text-decoration:underline;cursor:pointer}

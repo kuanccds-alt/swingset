@@ -1,5 +1,5 @@
 // Finds the beat in a song the player brings, and puts arrows on it. No DOM. The file never leaves the computer.
-import { arrows } from './songs.js';
+import { arrows, random } from './songs.js';
 const HOP = 512;
 export function analyse(samples, rate) {
   // how much louder each slice is than the one before: drum hits and new notes stand out
@@ -33,6 +33,7 @@ export function myChart(a, duration, level, seed) {
     if (level === 'Hard' && grid >= 0.3 && beat >= 0.42 && loud(t - grid / 2) > a.mean * 4 && times[times.length - 1] < t) { times.splice(times.length - 1, 0, t - grid / 2); }
   }
   times.sort((x, y) => x - y);
+  const skip = random(seed * 53), kept = times.filter(() => skip() > 0.12); times.length = 0; times.push(...kept);    // not the same beats every game
   const d = arrows(times, level, seed, beat);
   return { beat, plan: [], notes: times.map((t, i) => ({ t, d: d[i] })), end: max + 0.6, first: a.offset % beat };
 }

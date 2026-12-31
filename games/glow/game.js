@@ -17,7 +17,7 @@ const link = connect({
   data(s, m) {
     const i = who.indexOf(s);
     if (m.t === 'pose') { if (i >= 0 && Array.isArray(m.q) && m.q.length === 4 && m.q.every(Number.isFinite)) view.pose(i, m.q); return; }
-    if (m.t === 'swipe' && i >= 0 && Number.isFinite(m.a)) return swipe(i, m.a, clamp(+m.age || 0, 0, 0.4), +m.s || 6);
+    if (m.t === 'swipe' && i >= 0 && Number.isFinite(m.a)) return swipe(i, m.a, clamp(+m.age || 0, 0, 0.4));
     if (phase !== 'menu' && phase !== 'over') return;
     if (m.t === 'start') start();
     else if (m.t === 'song') choose(pick + (m.d > 0 ? 1 : -1));
@@ -58,6 +58,7 @@ function choose(i) {
   if (phase !== 'menu' && phase !== 'over') return;
   pick = (i + songs.length) % songs.length; song = songs[pick]; deal(); view.sky(song.sky);
   [...$('songs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === pick));
+  const on = $('songs').children[pick]; if (on) on.scrollIntoView({ block: 'nearest' });
   $('levels').hidden = !song.buffer; if (song.buffer) [...$('levels').children].forEach((b) => b.setAttribute('aria-pressed', b.textContent === song.level));
   tellAll();
 }
@@ -96,16 +97,15 @@ function start() {
   who.forEach((s, i) => callout(i, 'Get ready', color(s))); fx('ready'); tellAll(); hud();
 }
 
-function swipe(i, angle, age, speed) {
-  const s = who[i], power = clamp((speed - 3) / 9, 0, 1);
+function swipe(i, angle, age) {
+  const s = who[i];
   if (phase !== 'play' && phase !== 'count') {                 // between songs: practise, and see what you did
     const d = nearest(angle, song.level === 'Easy' ? 4 : 8);
-    view.slash(i, angle, COLORS[d], false); fx('swish'); callout(i, `${ARROWS[d]} ${DIRS[d]}`, COLORS[d]); return;
+    callout(i, `${ARROWS[d]} ${DIRS[d]}`, COLORS[d]); return;
   }
   const n = tracks[i].swipe(angle, songTime(), age);
-  view.slash(i, angle, n ? COLORS[n.d] : null, !!n);
-  if (!n) return fx('swish');
-  view.shatter(i, n, angle); fx('cut', power);
+  if (!n) return;
+  view.shatter(i, n, angle);
   callout(i, n.hit === 'perfect' ? 'PERFECT' : n.err < 0 ? 'Good, early' : 'Good, late', n.hit === 'perfect' ? '#fff' : COLORS[n.d]);
   link.send(s, { t: 'buzz', p: n.hit === 'perfect' ? 45 : 25, c: COLORS[n.d] });
 }
@@ -146,4 +146,4 @@ requestAnimationFrame(function step(ms) {
 });
 view.setLanes([]); choose(0); refresh();
 load((k) => { if (k >= 1) { ready = true; refresh(); } });
-window.glowTest = { start, choose, get state() { return { phase, now: phase === 'play' || phase === 'count' ? songTime() : null, who, tracks: tracks && tracks.map((t) => ({ score: t.score, combo: t.combo, lag: t.lag, ...t.count })), notes: chart.notes, end: chart.end }; }, jump(secs) { t0 -= secs * 1000; } };
+window.glowTest = { view, start, choose, get state() { return { phase, now: phase === 'play' || phase === 'count' ? songTime() : null, who, tracks: tracks && tracks.map((t) => ({ score: t.score, combo: t.combo, lag: t.lag, ...t.count })), notes: chart.notes, end: chart.end }; }, jump(secs) { t0 -= secs * 1000; } };

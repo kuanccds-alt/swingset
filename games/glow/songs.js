@@ -8,9 +8,10 @@ export const ARROWS = ['↑', '→', '↓', '←', '↗', '↘', '↙', '↖'];
 export const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT', 'UP RIGHT', 'DOWN RIGHT', 'DOWN LEFT', 'UP LEFT'];
 export const COLORS = ['#19e6ff', '#ffb81f', '#ff2fb4', '#7dff3c', '#a56bff', '#ff4545', '#4d7dff', '#e8ecff'];
 export const WINDOW = { perfect: 0.12, good: 0.27 };
+const HARD = { perfect: 0.13, good: 0.29 };                    // a touch more time on the busiest charts
 const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // How far off a swipe may be. Easy has only straight arrows, so it is generous; with diagonals in play it has to be tighter.
-export const REACH = { Easy: 62, Medium: 40, Hard: 40 };
+export const REACH = { Easy: 62, Medium: 40, Hard: 43 };
 export const matches = (angle, d, reach = 62) => off(angle, ANGLE[d]) < reach * Math.PI / 180;
 // which direction a swipe was, out of the four straight ones or all eight
 export const nearest = (angle, ways = 8) => { let best = 0; for (let d = 1; d < ways; d++) if (off(angle, ANGLE[d]) < off(angle, ANGLE[best])) best = d; return best; };
@@ -32,7 +33,7 @@ const opposite = (a, b) => (a ^ b) === 2;
 const MIRROR = [0, 3, 2, 1, 7, 6, 5, 4];                       // left and right swapped
 // the same phrases turned 45 degrees, in whole or from half way
 export const DIAGONAL = PHRASES.flatMap((p) => [p.map((d) => d + 4), [p[0], p[1], p[2] + 4, p[3] + 4]]);
-const SHARE = { Easy: 0, Medium: 0.35, Hard: 0.5 };                    // how many phrases bring diagonals
+const SHARE = { Easy: 0, Medium: 0.35, Hard: 0.42 };                    // how many phrases bring diagonals
 // Easy songs keep to there-and-back pairs and doubles, so there is always a natural way back.
 const GENTLE = PHRASES.filter(([a, b, c, d]) => (a === b || opposite(a, b)) && (c === d || opposite(c, d)));
 export const random = (s) => { let x = (s % 2147483646) + 1; return () => { x = (x * 48271) % 2147483647; return x / 2147483647; }; };
@@ -56,45 +57,56 @@ export function arrows(times, level, seed, approachBeat = 0.5) {
   }
   return out;
 }
-const GAP = { Easy: [1.6, 0.82], Medium: [0.75, 0.37], Hard: [0.6, 0.3] };     // fewest seconds between arrows: opening, later
+const GAP = { Easy: [1.6, 0.82], Medium: [0.75, 0.37], Hard: [0.66, 0.34] };     // fewest seconds between arrows: opening, later
+// The rhythm. Each bar has eight half-beats; the strong beats and the notes of the tune are likeliest to get an arrow.
+const PULSE = [1, 0.22, 0.6, 0.22, 0.85, 0.22, 0.6, 0.3];
+const PER_BAR = { Easy: [1.7, 2.6], Medium: [2.2, 3.2], Hard: [3.2, 4.9] };         // arrows in a bar: opening, later
+function rhythm(rnd, level, notes, opening, wide) {          // wide: half-beats are too close together to swipe both
+  const want = PER_BAR[level][opening ? 0 : 1], count = Math.floor(want + rnd()) + (rnd() < 0.15 ? 1 : 0);
+  const order = PULSE.map((w, i) => ({ at: i / 2, key: Math.pow(rnd(), 1 / ((wide && i % 2 ? 0.04 : w) + (notes.some((n) => Math.abs(n.at - i / 2) < 0.13) && !(wide && i % 2) ? 1.1 : 0))) }))
+    .sort((a, b) => b.key - a.key).map((x) => x.at);                                  // most preferred first
+  return { order, count: Math.max(1, count) };
+}
 export function build(song, seed = 1) {
-  const beat = 60 / song.bpm, plan = [], times = [];
-  let t = 0, n = 0;
-  for (const [name, a, b, octave] of song.form) {
-    if (name === 'intro') { const first = song.parts[song.form[1][0]].chords.split(' '); for (let i = 0; i < a; i++, t += 4 * beat) plan.push({ t, intro: true, big: false, lead: 'piano', notes: [], chords: first[i % first.length].split('_').map(chordOf), first: i === 0, last: i === a - 1 }); continue; }
-    const part = song.parts[name], mel = bars(part.tune), chords = part.chords.split(' ');
-    const [shortest, short] = GAP[song.level], gap = n++ === 0 ? shortest : short;
+  const tune = song.make ? { ...song, ...song.make(seed) } : song;
+  const beat = 60 / tune.bpm, rnd = random(seed * 977 + 13), plan = [], times = [];
+  let t = 0, n = 0, before = null;
+  for (const [name, a, b, octave] of tune.form) {
+    if (name === 'intro') { const first = tune.parts[tune.form[1][0]].chords.split(' '); for (let i = 0; i < a; i++, t += 4 * beat) plan.push({ t, intro: true, big: false, lead: 'piano', notes: [], chords: first[i % first.length].split('_').map(chordOf), first: i === 0, last: i === a - 1 }); continue; }
+    const part = tune.parts[name], mel = bars(part.tune), chords = part.chords.split(' ');
+    const [shortest, short] = GAP[song.level], opening = n++ === 0, gap = opening ? shortest : short;
     mel.forEach((bar, i) => {
       const notes = bar.filter((x) => x.midi !== null).map((x) => ({ at: x.at, len: x.len, midi: x.midi + 12 * (octave || 0) }));
       plan.push({ t, intro: false, big: b === 'big', lead: a, notes, chords: chords[i].split('_').map(chordOf), first: i === 0, last: i === mel.length - 1 });
-      // arrows follow the tune, thinned to what the level can swipe; long notes are filled from the beat
-      const want = notes.map((x) => x.at);
-      if (song.level !== 'Easy') for (let q = 0; q < 4; q++) if (!notes.some((x) => Math.abs(x.at - q) < 0.6) && (song.level === 'Hard' || q % 2 === 0)) want.push(q);
-      for (const at of want.sort((x, y) => x - y)) { const when = t + at * beat; if (!times.length || when - times[times.length - 1] >= gap - 0.01) times.push(when); }
+      // now and then a bar echoes the rhythm of the one before, so it can be felt coming
+      const picked = before && rnd() < 0.3 ? before : rhythm(rnd, song.level, notes, opening, beat / 2 < gap); before = picked;
+      const here = [];
+      for (const at of picked.order) { if (here.length >= picked.count) break; const when = t + at * beat; if ((!times.length || when - times[times.length - 1] >= gap - 0.01) && here.every((x) => Math.abs(x - when) >= gap - 0.01)) here.push(when); }
+      times.push(...here.sort((x, y) => x - y));
       t += 4 * beat;
     });
   }
   plan.push({ t, outro: true, big: true, lead: 'piano', notes: [], chords: plan[plan.length - 1].chords.slice(-1), first: true, last: true });
-  const d = arrows(times, song.level, seed * 31 + song.bpm, beat);
+  const d = arrows(times, song.level, seed * 31 + tune.bpm, beat);
   return { beat, plan, notes: times.map((when, i) => ({ t: when, d: d[i] })), end: t + 4 * beat + 0.4 };
 }
 
 // Scoring for one player on one chart. Times are seconds into the song.
 export class Track {
-  constructor(notes, level = 'Easy') { this.reach = REACH[level]; this.notes = notes.map((n) => ({ ...n, hit: null })); this.i = 0; this.score = this.combo = this.best = this.points = 0; this.count = { perfect: 0, good: 0, miss: 0 }; this.lag = 0.09; this.recent = []; }
+  constructor(notes, level = 'Easy') { this.reach = REACH[level]; this.win = level === 'Hard' ? HARD : WINDOW; this.notes = notes.map((n) => ({ ...n, hit: null })); this.i = 0; this.score = this.combo = this.best = this.points = 0; this.count = { perfect: 0, good: 0, miss: 0 }; this.lag = 0.09; this.recent = []; }
   // A swipe heard at `now` that peaked `age` seconds before the phone sent it. Returns the note it cut, if any.
   swipe(angle, now, age) {
     const at = now - age - this.lag;
     this.recent = this.recent.filter((t) => now - t < 1.5); this.recent.push(now);
     if (this.recent.length > 10) return null;                     // shaking the phone about cuts nothing
     let found = null;
-    for (let i = this.i; i < this.notes.length && this.notes[i].t - at <= WINDOW.good; i++) {
+    for (let i = this.i; i < this.notes.length && this.notes[i].t - at <= this.win.good; i++) {
       const n = this.notes[i];
-      if (!n.hit && at - n.t <= WINDOW.good && matches(angle, n.d, this.reach) && (!found || Math.abs(n.t - at) < Math.abs(found.t - at))) found = n;
+      if (!n.hit && at - n.t <= this.win.good && matches(angle, n.d, this.reach) && (!found || Math.abs(n.t - at) < Math.abs(found.t - at))) found = n;
     }
     if (!found) return null;
     const err = at - found.t;
-    found.hit = Math.abs(err) <= WINDOW.perfect ? 'perfect' : 'good'; found.err = err;
+    found.hit = Math.abs(err) <= this.win.perfect ? 'perfect' : 'good'; found.err = err;
     // learn this phone's delay, so a slow link isn't the player's fault
     this.lag = Math.min(0.32, Math.max(0, this.lag + err * 0.18));
     this.count[found.hit]++; this.combo++; this.best = Math.max(this.best, this.combo);
@@ -106,7 +118,7 @@ export class Track {
     const gone = [];
     while (this.i < this.notes.length) {
       const n = this.notes[this.i];
-      if (!n.hit) { if (now < n.t + WINDOW.good + this.lag + 0.12) break; n.hit = 'miss'; this.count.miss++; this.combo = 0; gone.push(n); }
+      if (!n.hit) { if (now < n.t + this.win.good + this.lag + 0.12) break; n.hit = 'miss'; this.count.miss++; this.combo = 0; gone.push(n); }
       this.i++;
     }
     return gone;
