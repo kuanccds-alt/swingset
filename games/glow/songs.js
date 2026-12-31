@@ -1,12 +1,19 @@
 // Turns a tune into arrows, and scores them. No DOM, so it can be tested on its own.
-// Directions: 0 up, 1 right, 2 down, 3 left.
+// Directions: 0 up, 1 right, 2 down, 3 left, then the diagonals 4 up-right, 5 down-right, 6 down-left, 7 up-left.
+// The opposite of any direction d is d ^ 2.
 import { TUNES } from './tunes.js';
-export const ANGLE = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
-export const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
-export const COLORS = ['#19e6ff', '#ffb81f', '#ff2fb4', '#7dff3c'];
+const Q = Math.PI / 4;
+export const ANGLE = [2 * Q, 0, -2 * Q, 4 * Q, Q, -Q, -3 * Q, 3 * Q];
+export const ARROWS = ['↑', '→', '↓', '←', '↗', '↘', '↙', '↖'];
+export const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT', 'UP RIGHT', 'DOWN RIGHT', 'DOWN LEFT', 'UP LEFT'];
+export const COLORS = ['#19e6ff', '#ffb81f', '#ff2fb4', '#7dff3c', '#a56bff', '#ff4545', '#4d7dff', '#e8ecff'];
 export const WINDOW = { perfect: 0.12, good: 0.27 };
 const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-export const matches = (angle, d) => off(angle, ANGLE[d]) < 62 * Math.PI / 180;      // generous: diagonals count for both
+// How far off a swipe may be. Easy has only straight arrows, so it is generous; with diagonals in play it has to be tighter.
+export const REACH = { Easy: 62, Medium: 40, Hard: 40 };
+export const matches = (angle, d, reach = 62) => off(angle, ANGLE[d]) < reach * Math.PI / 180;
+// which direction a swipe was, out of the four straight ones or all eight
+export const nearest = (angle, ways = 8) => { let best = 0; for (let d = 1; d < ways; d++) if (off(angle, ANGLE[d]) < off(angle, ANGLE[best])) best = d; return best; };
 export const SONGS = TUNES.map((t) => ({ ...t, approach: t.level === 'Easy' ? 2.3 : t.level === 'Medium' ? 2 : 1.8 }));
 
 const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -22,6 +29,10 @@ const bars = (tune) => tune.split('|').map((bar) => { let at = 0; return bar.tri
 export const PHRASES = [];
 for (let i = 0; i < 256; i++) { const p = [i >> 6 & 3, i >> 4 & 3, i >> 2 & 3, i & 3]; if (!((p[0] === p[1] && p[1] === p[2]) || (p[1] === p[2] && p[2] === p[3]))) PHRASES.push(p); }
 const opposite = (a, b) => (a ^ b) === 2;
+const MIRROR = [0, 3, 2, 1, 7, 6, 5, 4];                       // left and right swapped
+// the same phrases turned 45 degrees, in whole or from half way
+export const DIAGONAL = PHRASES.flatMap((p) => [p.map((d) => d + 4), [p[0], p[1], p[2] + 4, p[3] + 4]]);
+const SHARE = { Easy: 0, Medium: 0.35, Hard: 0.5 };                    // how many phrases bring diagonals
 // Easy songs keep to there-and-back pairs and doubles, so there is always a natural way back.
 const GENTLE = PHRASES.filter(([a, b, c, d]) => (a === b || opposite(a, b)) && (c === d || opposite(c, d)));
 export const random = (s) => { let x = (s % 2147483646) + 1; return () => { x = (x * 48271) % 2147483647; return x / 2147483647; }; };
@@ -31,20 +42,21 @@ function dealer(pool, rnd) {
 }
 // Gives each time an arrow. A new order every game.
 export function arrows(times, level, seed, approachBeat = 0.5) {
-  const rnd = random(seed), deal = dealer(level === 'Easy' ? GENTLE : PHRASES, rnd), out = [];
+  const rnd = random(seed), straight = dealer(level === 'Easy' ? GENTLE : PHRASES, rnd), slant = dealer(DIAGONAL, rnd), out = [];
+  const deal = () => (rnd() < SHARE[level] ? slant() : straight());
   let phrase = [], k = 4, last = null, prevT = -9;
   for (const t of times) {
     if (k >= phrase.length) {
       // sometimes answer the last phrase with its mirror image, which feels like part of the tune
-      phrase = phrase.length && rnd() < 0.25 ? phrase.map((d) => (d % 2 ? 4 - d : d)) : deal(); k = 0;
+      phrase = phrase.length && rnd() < 0.25 ? phrase.map((d) => MIRROR[d]) : deal(); k = 0;
     }
     let d = phrase[k++];
-    if (t - prevT < approachBeat * 0.8 && d === last) d = (d + 2) % 4;          // too quick to swipe the same way twice
+    if (t - prevT < approachBeat * 0.8 && d === last) d ^= 2;          // too quick to swipe the same way twice
     out.push(d); last = d; prevT = t;
   }
   return out;
 }
-const GAP = { Easy: [1.9, 0.95], Medium: [0.95, 0.48], Hard: [0.7, 0.34] };     // fewest seconds between arrows: opening, later
+const GAP = { Easy: [1.6, 0.82], Medium: [0.75, 0.37], Hard: [0.6, 0.3] };     // fewest seconds between arrows: opening, later
 export function build(song, seed = 1) {
   const beat = 60 / song.bpm, plan = [], times = [];
   let t = 0, n = 0;
@@ -69,7 +81,7 @@ export function build(song, seed = 1) {
 
 // Scoring for one player on one chart. Times are seconds into the song.
 export class Track {
-  constructor(notes) { this.notes = notes.map((n) => ({ ...n, hit: null })); this.i = 0; this.score = this.combo = this.best = this.points = 0; this.count = { perfect: 0, good: 0, miss: 0 }; this.lag = 0.09; this.recent = []; }
+  constructor(notes, level = 'Easy') { this.reach = REACH[level]; this.notes = notes.map((n) => ({ ...n, hit: null })); this.i = 0; this.score = this.combo = this.best = this.points = 0; this.count = { perfect: 0, good: 0, miss: 0 }; this.lag = 0.09; this.recent = []; }
   // A swipe heard at `now` that peaked `age` seconds before the phone sent it. Returns the note it cut, if any.
   swipe(angle, now, age) {
     const at = now - age - this.lag;
@@ -78,7 +90,7 @@ export class Track {
     let found = null;
     for (let i = this.i; i < this.notes.length && this.notes[i].t - at <= WINDOW.good; i++) {
       const n = this.notes[i];
-      if (!n.hit && at - n.t <= WINDOW.good && matches(angle, n.d) && (!found || Math.abs(n.t - at) < Math.abs(found.t - at))) found = n;
+      if (!n.hit && at - n.t <= WINDOW.good && matches(angle, n.d, this.reach) && (!found || Math.abs(n.t - at) < Math.abs(found.t - at))) found = n;
     }
     if (!found) return null;
     const err = at - found.t;

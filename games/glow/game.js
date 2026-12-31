@@ -1,6 +1,6 @@
 import { $, el, clamp, connect, slots, color, nameOf } from '../../shared/kit.js';
 import * as THREE from '../../vendor/three.module.min.js';
-import { SONGS, DIRS, COLORS, build, Track } from './songs.js';
+import { SONGS, DIRS, ARROWS, COLORS, nearest, build, Track } from './songs.js';
 import { score as compose, Player, FilePlayer, decode, load, fx, latency, unlock, running } from './music.js';
 import { analyse, myChart } from './mytrack.js';
 import { makeView } from './view.js';
@@ -9,7 +9,6 @@ const view = makeView($('c'));
 let phase = 'menu', pick = 0, song = SONGS[0], who = [], tracks = null, player = null, t0 = 0, laneKey = '', ready = false;
 let games = 0, seed = Math.floor(Math.random() * 1e6), chart = build(song, seed);
 const songs = [...SONGS];                                       // grows by one when somebody brings their own
-const ARROWS = ['↑', '→', '↓', '←'];
 const songTime = () => (performance.now() - t0) / 1000 - latency();
 
 const link = connect({
@@ -80,7 +79,7 @@ $('levels').append(...['Easy', 'Medium', 'Hard'].map((level) => { const b = el('
 
 function tell(s) {
   const menu = phase === 'menu' || phase === 'over', i = who.indexOf(s), t = tracks && tracks[i];
-  link.send(s, { t: 'state', on: menu, mode: menu ? 'start' : 'play', menu,
+  link.send(s, { t: 'state', ways: song.level === 'Easy' ? 4 : 8, on: menu, mode: menu ? 'start' : 'play', menu,
     title: phase === 'over' && t ? `${t.grade} rank` : menu ? 'Glowblade' : i < 0 ? 'Next song' : 'Slash!',
     text: phase === 'over' && t ? `${t.score} points, best streak ${t.best}.` : menu ? `Point the top of your phone at the screen, then start. Song: ${song.name} (${song.level}).` : i < 0 ? 'You join when this song ends.' : 'Swipe the way each arrow points as it reaches the ring.',
     touch: menu ? `Song: ${song.name} (${song.level}).` : 'Swipe on the pad the way each arrow points.',
@@ -92,7 +91,7 @@ function start() {
   if (!ready || !slots().length || (phase !== 'menu' && phase !== 'over')) return;
   if (games++) deal();
   unlock(); phase = 'menu'; laneKey = ''; refresh(); phase = 'count';
-  tracks = who.map(() => new Track(chart.notes)); if (player && player.stop) player.stop(); player = song.buffer ? new FilePlayer(song.buffer) : new Player(compose(song, chart));
+  tracks = who.map(() => new Track(chart.notes, song.level)); if (player && player.stop) player.stop(); player = song.buffer ? new FilePlayer(song.buffer) : new Player(compose(song, chart));
   t0 = performance.now() + 2200; $('setup').hidden = $('result').hidden = true; $('progress').hidden = false;
   who.forEach((s, i) => callout(i, 'Get ready', color(s))); fx('ready'); tellAll(); hud();
 }
@@ -100,7 +99,7 @@ function start() {
 function swipe(i, angle, age, speed) {
   const s = who[i], power = clamp((speed - 3) / 9, 0, 1);
   if (phase !== 'play' && phase !== 'count') {                 // between songs: practise, and see what you did
-    const d = [1, 0, 3, 2][((Math.round(angle / (Math.PI / 2)) % 4) + 4) % 4];
+    const d = nearest(angle, song.level === 'Easy' ? 4 : 8);
     view.slash(i, angle, COLORS[d], false); fx('swish'); callout(i, `${ARROWS[d]} ${DIRS[d]}`, COLORS[d]); return;
   }
   const n = tracks[i].swipe(angle, songTime(), age);

@@ -2,13 +2,14 @@ import { $, onSample, send, live, sound, sensor, touch, pad } from '../../shared
 import { heading } from '../../shared/aim.js';
 import { mul, axisAngle, rot, unit } from '../../shared/swing.js';
 import { Swipe } from './swipe.js';
-import { COLORS } from './songs.js';
+import { COLORS, ARROWS, nearest } from './songs.js';
 
-const swipes = new Swipe(), ARROWS = ['↑', '→', '↓', '←'];
+const swipes = new Swipe();
+let ways = 4;
 let h = null, q = null, playing = false, shown = 0;
 document.body.classList.toggle('touching', touch);
 const p = pad({ state: (m) => {
-  playing = !m.menu; document.body.classList.toggle('playing', playing);
+  playing = !m.menu; ways = m.ways || 4; document.body.classList.toggle('playing', playing);
   $('pick').hidden = !m.menu; $('drag').hidden = !touch; if (!playing) $('last').textContent = '';
 } });
 // Start is a tap with the phone pointed at the screen, so it also sets which way is forward.
@@ -26,7 +27,7 @@ $('next').onclick = () => send({ t: 'song', d: 1 });
 
 function cut(a, speed, age) {
   send({ t: 'swipe', a: Math.round(a * 100) / 100, s: Math.round(speed * 10) / 10, age: Math.round(age * 1000) / 1000 });
-  const d = [1, 0, 3, 2][((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4];
+  const d = nearest(a, ways);
   $('last').textContent = ARROWS[d]; $('last').style.color = COLORS[d];
   clearTimeout(shown); shown = setTimeout(() => ($('last').textContent = ''), 450);
   sound('whoosh', Math.min(1, speed / 12));
