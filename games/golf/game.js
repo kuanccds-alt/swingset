@@ -1,12 +1,12 @@
-import { THREE, $, el, stage, mesh, mat, connect, slots, color, nameOf, formCard, flash, sound, clamp, ease, HUB } from '../../shared/kit.js';
+import { THREE, canvasTexture, $, el, stage, mesh, mat, connect, slots, color, nameOf, formCard, flash, sound, clamp, ease, HUB } from '../../shared/kit.js';
 import { golfForm, golfTip } from '../../shared/swing.js';
 import { CLUBS, Ball, launchFrom } from './ball.js';
 import { HOLES, buildHole } from './course.js';
 const YD = 1.0936, yards = (m) => Math.round(m * YD);
-const S = stage({ sky: ['#3f8fd6', '#9fd0ee', '#eaf5f2'], fog: ['#d8ebee', 260, 900], sun: [50, 70, 35], shadow: 34, far: 1400 });
+const S = stage({ sky: ['#2f7fd0', '#8fc6ea', '#ffe9c4'], fog: ['#e6e6d0', 230, 900], sun: [55, 50, 35], sunColor: '#ffe3b0', ambient: 1.4, sunPower: 2.9, shadow: 34, far: 1400 });
 const { scene, camera } = S;
-const opt = { full: 950, forgive: 0.6 };
-const FULL = [['Small room', 620], ['Normal', 950], ['Full swing', 1350]], STRICT = [['Relaxed', 0.35], ['Real', 0.6], ['Tour', 1]];
+const opt = { full: 650, forgive: 0.45 };
+const FULL = [['Small room', 450], ['Normal', 650], ['Full swing', 950]], STRICT = [['Relaxed', 0.25], ['Normal', 0.45], ['Tour', 1]];
 function options(id, list, key) { $(id).replaceChildren(...list.map(([n, v]) => { const b = el('button', '', n); b.setAttribute('aria-pressed', opt[key] === v); b.onclick = () => { opt[key] = v; options(id, list, key); tellAll(); }; return b; })); }
 
 // ---- things on the course ----
@@ -14,18 +14,30 @@ const ballMesh = mesh(new THREE.SphereGeometry(0.0335, 20, 14), mat('#ffffff', {
 const halo = mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.85, depthTest: false }), 0, 0, 0, scene, false);
 const TRAIL = 260, trailPos = new Float32Array(TRAIL * 3), trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
 const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 })); trail.frustumCulled = false; scene.add(trail); let trailN = 0;
+const round = canvasTexture(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+const glow = new THREE.Points(trailGeo, new THREE.PointsMaterial({ map: round, color: '#ffd76a', size: 0.34, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); glow.frustumCulled = false; trail.add(glow);
 const aimLine = new THREE.Group(), aimMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
 for (let i = 0; i < 14; i++) { const m = mesh(new THREE.PlaneGeometry(0.05, 0.16), aimMat, 0, 0.015, -0.5 - i * 0.34, aimLine, false); m.rotation.x = -Math.PI / 2; } scene.add(aimLine);
 // The golfer: body plus arms and club that follow the phone.
 const man = new THREE.Group(), body = mat('#ff5a36'), skin = mat('#e8b48c'), trousers = mat('#2b2f45'); scene.add(man);
 const limb = (r, len, m, parent) => { const o = mesh(new THREE.CapsuleGeometry(r, len, 4, 10), m, 0, -len / 2, 0); const p = new THREE.Group(); p.add(o); parent.add(p); return p; };
-{ const t = mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 14), body, 0.07, 1.16, 0, man); t.rotation.z = -0.32; mesh(new THREE.SphereGeometry(0.12, 20, 14), skin, 0.24, 1.66, 0, man); const cap = mesh(new THREE.SphereGeometry(0.128, 20, 10, 0, 7, 0, 1.5), body, 0.24, 1.68, 0, man); cap.rotation.z = -0.3;
+const hips = new THREE.Group(), upper = new THREE.Group(); hips.position.x = 0.07; upper.position.x = -0.07; hips.add(upper); man.add(hips);
+{ const t = mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 14), body, 0.07, 1.16, 0, upper); t.rotation.z = -0.32; mesh(new THREE.SphereGeometry(0.12, 20, 14), skin, 0.24, 1.66, 0, upper); const cap = mesh(new THREE.SphereGeometry(0.128, 20, 10, 0, 7, 0, 1.5), body, 0.24, 1.68, 0, upper); cap.rotation.z = -0.3;
   for (const z of [-0.14, 0.14]) { const l = limb(0.075, 0.74, trousers, man); l.position.set(-0.04, 0.88, z); mesh(new THREE.BoxGeometry(0.26, 0.07, 0.11), '#ffffff', 0.05, 0.035, z, man); } }
-const shoulder = new THREE.Vector3(0.2, 1.4, 0), arms = new THREE.Group(), club = new THREE.Group(); man.add(arms, club);
+const shoulder = new THREE.Vector3(0.2, 1.4, 0), arms = new THREE.Group(), club = new THREE.Group(); upper.add(arms, club);
 for (const z of [-0.12, 0.12]) { const a = limb(0.045, 0.56, z < 0 ? body : body, arms); a.position.z = z; a.rotation.x = z * 1.6; }
 mesh(new THREE.SphereGeometry(0.06, 12, 10), skin, 0, -0.62, 0, arms);
 mesh(new THREE.CylinderGeometry(0.008, 0.012, 1, 8), mat('#d8dde2', { metalness: 0.8, roughness: 0.25 }), 0, -0.5, 0, club).name = 'shaft';
 const head = mesh(new THREE.BoxGeometry(0.11, 0.055, 0.045), mat('#30343c', { metalness: 0.7, roughness: 0.3 }), 0.02, -1, 0, club);
+
+// ---- the flourish: a swoosh behind the club head, and turf or sand thrown up at impact ----
+const SW = 22, swPos = new Float32Array(SW * 6), swCol = new Float32Array(SW * 6), swGeo = new THREE.BufferGeometry(); swGeo.setAttribute('position', new THREE.BufferAttribute(swPos, 3)); swGeo.setAttribute('color', new THREE.BufferAttribute(swCol, 3));
+swGeo.setIndex(Array.from({ length: SW - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
+const swoosh = new THREE.Mesh(swGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); swoosh.frustumCulled = false; scene.add(swoosh);
+const tips = [], tipA = new THREE.Vector3(), tipB = new THREE.Vector3();
+const bits = [], bitGeo = new THREE.TetrahedronGeometry(0.028), bitMats = { turf: mat('#5f9a36'), sand: mat('#e8d08e'), spark: new THREE.MeshBasicMaterial({ color: '#fff6c8' }) };
+function burst(x, y, z, kind, n, speed) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(bitGeo, bitMats[kind]); m.position.set(x, y + 0.03, z); scene.add(m); const a = Math.random() * 6.283, s = Math.random() * speed; bits.push({ m, v: [Math.cos(a) * s * 0.5, speed * (0.4 + Math.random()), Math.sin(a) * s * 0.5], life: 0.7 + Math.random() * 0.5 }); } }
+let swing = 0, since = 9, shake = 0;
 
 // ---- match ----
 let phase = 'setup', hole = 0, course = null, players = [], cur = null, view = 'tee', settle = 0, theta = 0, shown = 0, armed = false, look = new THREE.Vector3(), mapInfo = null, pending = null, holdForm = 0;
@@ -101,6 +113,7 @@ function strike(m) {
   if (L.speed < 0.4) return;
   phase = 'flight'; armed = false; view = 'fly'; settle = 0; trailN = 0; cur.strokes++; cur.lastFrom = cur.ball.p.slice(); cur.hit = hit;
   cur.ball.launch({ ...L, heading: cur.aim + L.turn }); sound(c.putter ? 'putt' : 'golf', L.power);
+  since = 0; { const p = cur.lastFrom, y = course.height(p[0], -p[2]); if (!c.putter) { burst(p[0], y, p[2], lie === 'bunker' ? 'sand' : 'turf', lie === 'bunker' ? 90 : 34, lie === 'bunker' ? 3.6 : 2.6); burst(p[0], y + 0.05, p[2], 'spark', 14, 3); shake = Math.min(1, L.power) * 0.07; } else burst(p[0], y, p[2], 'spark', 6, 0.8); }
   const side = HUB.lefty(cur.s), dir = (v) => Math.abs(v) < 1.5 ? 'square' : `${Math.abs(v).toFixed(0)}° ${(v > 0) !== side ? 'open' : 'closed'}`, dp = (v) => Math.abs(v) < 2 ? 'straight' : `${Math.abs(v).toFixed(0)}° ${v > 0 ? 'right' : 'left'}`;
   const rows = [['Tempo', f.tempo, hit.tempo.toFixed(1) + ' to 1'], ['Club face', f.face, dir(hit.face)], ['Swing line', f.path, dp(hit.path)], ['Contact', f.strike, f.strike > 0.8 ? 'centre' : hit.off * (side ? -1 : 1) > 0 ? 'toe' : 'heel']];
   if (!c.putter) rows.push(['Release', f.release, Math.round(hit.speed / hit.peak * 100) + '%'], ['Power', clamp(f.power, 0, 1), Math.round(L.clubSpeed * 2.237) + ' mph']);
@@ -136,35 +149,47 @@ course = buildHole(HOLES[0], 0); scene.add(course.group);
 const v = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), want = new THREE.Vector3(), wl = new THREE.Vector3(), Q = new THREE.Quaternion(), hang = new THREE.Vector3(), ax = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), q0 = new THREE.Quaternion();
 let acc = 0;
 S.run((dt, time) => {
-  if (course) { const c = course.cloth.geometry.attributes.position; for (let i = 0; i < c.count; i++) c.setZ(i, Math.sin(time * 5 + c.getX(i) * 6) * 0.05 * (c.getX(i) + 0.4)); c.needsUpdate = true; course.group.userData.t = time; }
-  if (!cur || phase === 'setup') { camera.position.set(Math.sin(time * 0.05) * 30 + 10, 14, 26); camera.lookAt(24, 0, -160); S.follow(v.set(0, 0, -10)); man.visible = ballMesh.visible = halo.visible = aimLine.visible = trail.visible = false; return; }
+  if (course) { const c = course.cloth.geometry.attributes.position; for (let i = 0; i < c.count; i++) c.setZ(i, Math.sin(time * 5 + c.getX(i) * 6) * 0.05 * (c.getX(i) + 0.4)); c.needsUpdate = true; course.update(time, camera.position.toArray()); }
+  if (!cur || phase === 'setup') { camera.position.set(Math.sin(time * 0.05) * 30 + 10, 14, 26); camera.lookAt(24, 0, -160); S.follow(v.set(0, 0, -10)); man.visible = ballMesh.visible = halo.visible = aimLine.visible = trail.visible = swoosh.visible = false; return; }
   const b = cur.ball;
   if (phase === 'flight') {
     if (b.moving) { acc += dt; while (acc > 0 && b.moving) { b.step(0.002, onBall); acc -= 0.002; } if (trailN < TRAIL && (b.air || CLUBS[cur.club].putter) && time - (trail.t || 0) > 0.025) { trailPos.set(b.p, trailN * 3); trailPos[trailN * 3 + 1] += 0.03; trailN++; trail.t = time; } }
     else { settle -= dt; if (settle <= 0) { holdForm = 0; nextTurn(); } }
     if (phase === 'flight' && cur && cur.lastFrom && !CLUBS[cur.club].putter) $('shot').replaceChildren(...[['Carry', b.carry === null ? '…' : yards(b.carry) + ' yd'], ['Total', yards(Math.hypot(b.p[0] - cur.lastFrom[0], b.p[2] - cur.lastFrom[2])) + ' yd'], ['Height', yards(b.apex) + ' yd'], ['Left', toCup(cur) < 20 ? toCup(cur).toFixed(1) + ' m' : yards(toCup(cur)) + ' yd']].map(([n, t]) => { const d = el('div', '', n); d.prepend(el('b', '', t)); return d; }));
   }
-  trailGeo.setDrawRange(0, trailN); trailGeo.attributes.position.needsUpdate = true; trail.visible = trailN > 1;
+  swoosh.visible = true; trailGeo.setDrawRange(0, trailN); trailGeo.attributes.position.needsUpdate = true; trail.visible = trailN > 1;
   // golfer, club, aim line
   const putt = CLUBS[cur.club].putter, at = phase === 'flight' && cur.lastFrom ? cur.lastFrom : b.p, side = HUB.lefty(cur.s) ? -1 : 1;
   fwd.set(Math.sin(cur.aim), 0, -Math.cos(cur.aim)); right.set(Math.cos(cur.aim), 0, Math.sin(cur.aim));
-  man.visible = true; man.position.set(at[0], 0, at[2]).addScaledVector(right, -0.92 * side).addScaledVector(fwd, -0.03); man.rotation.y = -cur.aim + (side < 0 ? Math.PI : 0);
-  shown += (theta - shown) * ease(dt, 28);
+  man.visible = true; man.position.set(at[0], course.height(at[0], -at[2]), at[2]).addScaledVector(right, -0.92 * side).addScaledVector(fwd, -0.03); man.rotation.y = -cur.aim + (side < 0 ? Math.PI : 0);
+  // after the strike the golfer carries on through to a full finish, however the phone ended up
+  since += dt; let goal = theta; if (phase === 'flight' && !putt) goal = Math.max(theta, Math.min(215, since * 640));
+  if (putt && phase === 'flight') goal = Math.max(theta, Math.min(22, since * 90));
+  shown += (goal - shown) * ease(dt, phase === 'flight' ? 16 : 28);
+  const turn = putt ? 0 : clamp(shown, -170, 215) / 180; hips.rotation.y = turn * (turn < 0 ? 0.55 : 0.85) * side; hips.position.z = -turn * 0.05 * side;
   hang.set(0.92 - shoulder.x, 0.03 - shoulder.y, 0).normalize(); ax.crossVectors(hang, v.set(0, 0, -side)).normalize(); q0.setFromUnitVectors(down, hang);
   arms.position.copy(shoulder); arms.quaternion.copy(Q.setFromAxisAngle(ax, clamp(shown * 0.6, -125, 125) * Math.PI / 180)).multiply(q0);
   club.position.set(0, -0.62, 0).applyQuaternion(arms.quaternion).add(shoulder); club.quaternion.copy(Q.setFromAxisAngle(ax, shown * Math.PI / 180)).multiply(q0);
   const len = Math.hypot(0.92 - shoulder.x, shoulder.y - 0.03) - 0.62; club.children[0].scale.y = len; club.children[0].position.y = -len / 2; head.position.y = -len;
-  ballMesh.visible = true; ballMesh.position.set(b.p[0], b.p[1] + 0.0335, b.p[2]); const far = camera.position.distanceTo(ballMesh.position); ballMesh.scale.setScalar(clamp(far / 9, 1, 9));
+  // swoosh: the path of the club head over the last few frames, bright when it is moving fast
+  const fast = Math.min(1, Math.abs(shown - swing) / Math.max(dt, 0.001) / 500); swing = shown; hips.updateMatrixWorld(true);
+  club.localToWorld(tipA.set(0, -len, 0)); club.localToWorld(tipB.set(0, -len * 0.72, 0)); tips.unshift([tipA.x, tipA.y, tipA.z, tipB.x, tipB.y, tipB.z, putt ? 0 : fast]); tips.length = Math.min(tips.length, SW);
+  for (let i = 0; i < SW; i++) { const t = tips[Math.min(i, tips.length - 1)], k = t[6] * (1 - i / SW) * 0.8; swPos.set(t.slice(0, 6), i * 6); swCol.set([k, k * 0.95, k * 0.7, k * 0.5, k * 0.45, k * 0.3], i * 6); }
+  swGeo.attributes.position.needsUpdate = swGeo.attributes.color.needsUpdate = true;
+  for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.life -= dt; p.v[1] -= 9.8 * dt; p.m.position.x += p.v[0] * dt; p.m.position.y += p.v[1] * dt; p.m.position.z += p.v[2] * dt; p.m.rotation.x += dt * 9; p.m.rotation.y += dt * 7; if (p.life <= 0) { scene.remove(p.m); bits.splice(i, 1); } }
+  const low = b.p[1] < 1 ? course.height(b.p[0], -b.p[2]) * (1 - b.p[1]) : 0;
+  ballMesh.visible = true; ballMesh.position.set(b.p[0], b.p[1] + 0.0335 + Math.max(low, -0.55), b.p[2]); const far = camera.position.distanceTo(ballMesh.position); ballMesh.scale.setScalar(clamp(far / 9, 1, 9));
   if (cur.done && !b.moving) ballMesh.visible = false;
   halo.visible = phase === 'aim' && armed; halo.position.set(b.p[0], 0.02, b.p[2]); halo.rotation.x = -Math.PI / 2; halo.scale.setScalar(0.09 + Math.sin(time * 5) * 0.012); halo.material.color.set(color(cur.s));
-  aimLine.visible = phase === 'aim'; aimLine.position.set(b.p[0], 0, b.p[2]); aimLine.rotation.y = -cur.aim;
+  aimLine.visible = phase === 'aim'; aimLine.position.set(b.p[0], Math.max(0, course.height(b.p[0], -b.p[2])) + 0.01, b.p[2]); aimLine.rotation.y = -cur.aim;
   // camera
   if (phase === 'aim' || (putt && phase === 'flight')) { const back = putt ? 3 : 4.6; want.set(b.p[0], putt ? 1.5 : 1.85, b.p[2]).addScaledVector(fwd, -back).addScaledVector(right, putt ? 0.25 : 0.55); if (putt && phase === 'flight') want.set(cur.lastFrom[0], 1.6, cur.lastFrom[2]).addScaledVector(fwd, -2.6).lerp(v.set(b.p[0], 1.4, b.p[2]).addScaledVector(fwd, -2.4), 0.8); wl.set(b.p[0], putt ? 0 : 0.9, b.p[2]).addScaledVector(fwd, putt ? Math.min(6, toCup(cur) * 0.6 + 0.5) : 16); }
   else { const sp = Math.hypot(b.v[0], b.v[2]) || 1; v.set(b.v[0] / sp, 0, b.v[2] / sp); if (b.t < 0.55) { want.copy(cam.p); wl.set(...b.p); } else { if (b.moving && sp > 1.5) look.copy(v); want.set(b.p[0], Math.max(2.6, b.p[1] * 0.75 + 2.4), b.p[2]).addScaledVector(look, -clamp(9 + b.p[1] * 0.4, 7, 24)); wl.set(b.p[0], b.p[1], b.p[2]).addScaledVector(look, 5); } }
   if (cam.p.distanceTo(want) > 90 && phase === 'aim') { cam.p.copy(want); cam.l.copy(wl); }
-  cam.p.lerp(want, ease(dt, phase === 'aim' ? 4 : 2.6)); cam.l.lerp(wl, ease(dt, phase === 'aim' ? 5 : 7)); camera.position.copy(cam.p); camera.lookAt(cam.l);
+  want.y = Math.max(want.y, course.height(want.x, -want.z) + 1.2);
+  cam.p.lerp(want, ease(dt, phase === 'aim' ? 4 : 2.6)); cam.l.lerp(wl, ease(dt, phase === 'aim' ? 5 : 7)); camera.position.copy(cam.p); shake *= Math.exp(-dt * 9); camera.position.y += Math.sin(time * 61) * shake; camera.position.x += Math.sin(time * 47) * shake * 0.6; camera.lookAt(cam.l);
   S.follow(v.set(b.p[0], 0, b.p[2])); if (scene.userData.dome) scene.userData.dome.position.set(camera.position.x, 0, camera.position.z);
   course.arrows.visible = lieOf(cur) === 'green' || putt; course.flag.visible = !putt || toCup(cur) > 5;
   if (mapInfo && !$('map').hidden) { const g = $('map').getContext('2d'), M = mapInfo; g.drawImage(M.img, 0, 0, M.cw, M.ch); const dot = (x, z, r, c) => { g.beginPath(); g.arc(M.X(x), M.Y(z), r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }; if (phase === 'aim' && !putt) { const r = carryOf(CLUBS[cur.club]); g.strokeStyle = '#fff'; g.lineWidth = 3; g.setLineDash([8, 7]); g.beginPath(); g.moveTo(M.X(b.p[0]), M.Y(b.p[2])); g.lineTo(M.X(b.p[0] + fwd.x * r), M.Y(b.p[2] + fwd.z * r)); g.stroke(); g.setLineDash([]); } dot(course.cup[0], -course.cup[1], 6, '#ff5a36'); players.forEach((p) => { if (!p.done && p.ball) dot(p.ball.p[0], p.ball.p[2], p === cur ? 9 : 6, color(p.s)); }); }
 });
-window.golfTest = { get state() { return { phase, hole, cur: cur && { s: cur.s, club: CLUBS[cur.club].id, strokes: cur.strokes, d: toCup(cur), lie: lieOf(cur) }, cards: players.map((p) => p.card) }; }, opt, skipTo(h) { hole = h; loadHole(); } };
+window.golfTest = { get state() { return { phase, hole, cur: cur && { s: cur.s, club: CLUBS[cur.club].id, strokes: cur.strokes, d: toCup(cur), lie: lieOf(cur) }, cards: players.map((p) => p.card) }; }, opt, skipTo(h) { hole = h; loadHole(); }, drop(x, d) { cur.ball.p = [x, 0, -d]; cur.aim = Math.atan2(course.cup[0] - x, course.cup[1] - d); } };
