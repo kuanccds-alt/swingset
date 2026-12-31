@@ -1,0 +1,261 @@
+// Extra big screens. The first screen runs the games. Every other screen shows a copy of it: the page is
+// sent as markup, and each 3D canvas as live video, over a WebRTC link. Games need no code for this.
+(function () {
+  'use strict';
+  const BIG = 250 * 250;                 // canvases at least this large (on screen) go as video, smaller ones as pictures
+  const MAX_SCREENS = 6;
+
+  // ---------------- the screen that runs the game ----------------
+  function source(onCount) {
+    const screens = new Set();
+    const keys = new WeakMap(); let nextKey = 1, timer = 0, pics = new Map(), picAt = 0;
+    const keyOf = (c) => keys.get(c) || (keys.set(c, nextKey), nextKey++);
+    const streams = new WeakMap();
+    const streamOf = (c) => { if (!streams.has(c)) streams.set(c, c.captureStream(30)); return streams.get(c); };
+
+    function read(doc, video, freshPics) {
+      const live = doc.body.querySelectorAll('canvas'), body = doc.body.cloneNode(true), copy = body.querySelectorAll('canvas');
+      live.forEach((c, i) => {
+        const k = keyOf(c), r = c.getBoundingClientRect(), o = copy[i];
+        o.setAttribute('data-m', k); o.setAttribute('width', c.width); o.setAttribute('height', c.height);
+        if (!c.width || !c.height || !r.width || !r.height) return;
+        if (r.width * r.height >= BIG && c.captureStream) video.set(k, c);
+        else {
+          if (freshPics || !pics.has(k)) { try { pics.set(k, c.toDataURL()); } catch (e) {} }
+          o.setAttribute('data-src', pics.get(k) || '');
+        }
+      });
+      const ticks = doc.body.querySelectorAll('input,option');
+      body.querySelectorAll('input,option').forEach((o, i) => {
+        const n = ticks[i];
+        if (o.tagName === 'OPTION') o.toggleAttribute('selected', n.selected);
+        else { o.toggleAttribute('checked', n.checked); o.setAttribute('value', n.value); }
+      });
+      body.querySelectorAll('[hidden]').forEach((n) => n.replaceChildren());
+      body.querySelectorAll('script').forEach((n) => n.remove());
+      body.querySelectorAll('iframe').forEach((n) => n.removeAttribute('src'));
+      const head = [...doc.querySelectorAll('style,link[rel="stylesheet"]')].map((n) => n.outerHTML).join('');
+      return { base: doc.baseURI, head, body: body.outerHTML };
+    }
+
+    function snapshot() {
+      const video = new Map(), t = performance.now(), fresh = t - picAt > 250;
+      if (fresh) picAt = t;
+      const top = read(document, video, fresh);
+      const frame = document.getElementById('frame'), inner = !document.getElementById('play').hidden && frame.contentDocument;
+      const game = inner && inner.body && inner.URL !== 'about:blank' ? read(inner, video, fresh) : null;
+      return { parts: { top, game }, video, size: [innerWidth, innerHeight] };
+    }
+
+    function sendVideo(s, video) {
+      for (const [k, call] of s.calls) if (!video.has(k)) { call.close(); s.calls.delete(k); }
+      for (const [k, canvas] of video) {
+        if (s.calls.has(k)) continue;
+        const call = s.peer.call(s.conn.peer, streamOf(canvas), { metadata: { k } });
+        if (!call) continue;
+        s.calls.set(k, call);
+        // keep text sharp, and don't encode more pixels than a full HD screen shows
+        const tune = () => call.peerConnection && call.peerConnection.getSenders().forEach((x) => {
+          const p = x.getParameters(); if (!x.track || !p.encodings || !p.encodings.length) return;
+          p.encodings[0].maxBitrate = 8e6; p.encodings[0].scaleResolutionDownBy = Math.max(1, canvas.width / 1920);
+          p.degradationPreference = 'maintain-resolution';          // under load, drop frames before detail
+          x.setParameters(p).catch(() => {});
+        });
+        setTimeout(tune, 300); setTimeout(tune, 2000);
+      }
+    }
+
+    function tick() {
+      const snap = snapshot();
+      for (const s of screens) {
+        if (!s.conn.open) continue;
+        sendVideo(s, snap.video);
+        const dc = s.conn.dataChannel; if ((dc && dc.bufferedAmount > 5e5) || s.conn.bufferSize > 8) continue;   // slow screen: skip ahead
+        const msg = { t: 'snap' }; let changed = false;
+        for (const name of ['top', 'game']) {
+          const part = snap.parts[name], text = part ? part.head + part.body : '';
+          if (s.last[name] !== text) { s.last[name] = text; msg[name] = part; changed = true; }
+        }
+        const size = snap.size.join();
+        if (s.last.size !== size) { s.last.size = size; changed = true; }
+        msg.size = snap.size;
+        if (changed) s.conn.send(msg);
+      }
+    }
+
+    // A tap on another screen presses the same button here.
+    function press(x, y) {
+      let doc = document, n = doc.elementFromPoint(x, y);
+      if (n && n.tagName === 'IFRAME') { const r = n.getBoundingClientRect(); doc = n.contentDocument; n = doc && doc.elementFromPoint(x - r.left, y - r.top); }
+      const b = n && n.closest('button,label,input[type="checkbox"],input[type="radio"]');
+      if (b) b.click();
+    }
+
+    function drop(s) {
+      if (!screens.delete(s)) return;
+      s.calls.forEach((c) => c.close()); try { s.conn.close(); } catch (e) {}
+      if (!screens.size) { clearInterval(timer); timer = 0; }
+      onCount(screens.size);
+    }
+
+    return function add(conn, peer) {
+      if (screens.size >= MAX_SCREENS) return conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); });
+      const s = { conn, peer, calls: new Map(), last: {}, heard: performance.now() };
+      conn.on('open', () => { screens.add(s); onCount(screens.size); if (!timer) timer = setInterval(tick, 66); });
+      conn.on('data', (m) => {
+        s.heard = performance.now();
+        if (m && m.t === 'press' && Number.isFinite(m.x) && Number.isFinite(m.y)) press(m.x, m.y);
+      });
+      conn.on('close', () => drop(s)); conn.on('error', () => drop(s));
+      const watch = setInterval(() => { if (performance.now() - s.heard > 9000) { clearInterval(watch); drop(s); } }, 2000);
+    };
+  }
+
+  // ---------------- an extra screen ----------------
+  // Make `old` look like `next`, keeping elements where possible so canvases and animations carry on.
+  function morph(old, next) {
+    if (old.nodeType !== next.nodeType || old.nodeName !== next.nodeName) return old.replaceWith(old.ownerDocument.importNode(next, true));
+    if (old.nodeType !== 1) { if (old.nodeValue !== next.nodeValue) old.nodeValue = next.nodeValue; return; }
+    for (const a of [...old.attributes]) if (!next.hasAttribute(a.name)) old.removeAttribute(a.name);
+    for (const a of next.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+    if (old.tagName === 'INPUT') { old.checked = next.hasAttribute('checked'); old.value = next.getAttribute('value') || ''; }
+    if (old.tagName === 'IFRAME') return;
+    const want = next.childNodes;
+    while (old.childNodes.length > want.length) old.lastChild.remove();
+    for (let i = 0; i < want.length; i++) {
+      if (old.childNodes[i]) morph(old.childNodes[i], want[i]);
+      else old.appendChild(old.ownerDocument.importNode(want[i], true));
+    }
+  }
+  // Markup from the other screen is shown, never run.
+  function parse(part) {
+    const d = new DOMParser().parseFromString(`<head>${part.head}</head>${part.body}`, 'text/html');
+    d.querySelectorAll('script,object,embed,meta,base').forEach((n) => n.remove());
+    d.querySelectorAll('*').forEach((n) => { for (const a of [...n.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value) || a.name === 'srcdoc') n.removeAttribute(a.name); });
+    d.querySelectorAll('iframe').forEach((n) => n.removeAttribute('src'));
+    return d;
+  }
+  // An empty page for the copy, with scripts forbidden by policy. (A sandbox would do that too, but it also stops canvases drawing.)
+  function pane(doc, host, css) {
+    const f = doc.createElement('iframe'); f.style.cssText = css; host.append(f);
+    const m = f.contentDocument.createElement('meta'); m.httpEquiv = 'Content-Security-Policy'; m.content = "script-src 'none'; object-src 'none'";
+    f.contentDocument.head.append(m); return f;
+  }
+  function paint(frame, part, state) {
+    const doc = frame.contentDocument, d = parse(part);
+    if (state.head !== part.base + part.head) {
+      state.head = part.base + part.head;
+      const base = doc.createElement('base'); base.href = new URL(part.base).href;
+      doc.head.replaceChildren(base, ...[...d.head.children].map((n) => doc.importNode(n, true)));
+    }
+    morph(doc.body, d.body);
+  }
+
+  function screen(code) {
+    const q = new URLSearchParams(location.search), testPeer = q.get('peer');
+    const PEER = testPeer && testPeer !== 'off'
+      ? { host: testPeer.split(':')[0], port: +testPeer.split(':')[1], path: '/', secure: false, config: { iceServers: [] } } : {};
+    const HOST = 'swingset-v1-' + code;
+    document.body.replaceChildren();
+    document.body.style.cssText = 'margin:0;overflow:hidden;background:#000';
+    const stage = document.createElement('div'); stage.style.cssText = 'position:absolute;transform-origin:0 0';
+    const cover = document.createElement('div'); cover.style.cssText = 'position:fixed;inset:0;cursor:pointer';
+    const note = document.createElement('div');
+    note.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8vw;background:#b8412c;color:#fff6ec;font:700 clamp(18px,3vw,34px)/1.4 Barlow,system-ui,sans-serif;pointer-events:none';
+    const full = document.createElement('button'); full.textContent = 'Full screen';
+    full.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2;padding:10px 16px;border-radius:8px;background:#fff6ec;color:#2a100b;border:0;font-weight:700';
+    full.onclick = () => { const r = document.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen || (() => {})).call(r); };
+    document.body.append(stage, cover, note); if (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) document.body.append(full);
+    let hide = 0; const wake = () => { full.hidden = !!document.fullscreenElement; clearTimeout(hide); hide = setTimeout(() => (full.hidden = true), 3500); };
+    addEventListener('pointermove', wake); addEventListener('pointerdown', wake); wake();
+    const awake = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
+    awake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) awake(); });
+
+    let top = null, game = null, size = [1280, 720], conn = null, peer = null, heard = 0, tried = performance.now(), isFull = false;
+    let topState = {}, gameState = {};
+    const videos = new Map(), drawn = new WeakMap();
+    const say = (t) => { note.hidden = !t; note.textContent = t || ''; };
+    function fit() {
+      const [w, h] = size, k = Math.min(innerWidth / w, innerHeight / h);
+      stage.style.width = w + 'px'; stage.style.height = h + 'px';
+      stage.style.transform = `translate(${(innerWidth - w * k) / 2}px,${(innerHeight - h * k) / 2}px) scale(${k})`;
+      return k;
+    }
+    addEventListener('resize', fit);
+    cover.onclick = (e) => { const r = stage.getBoundingClientRect(), k = r.width / size[0]; if (conn && conn.open) conn.send({ t: 'press', x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }); };
+
+    function show(m) {
+      heard = performance.now(); say('');
+      size = m.size; fit();
+      if (!top) { top = pane(document, stage, 'border:0;width:100%;height:100%;display:block;background:#111'); topState = {}; }
+      if (m.top) paint(top, m.top, topState);
+      if (m.game === null && game) { game = null; gameState = {}; }
+      if (m.game) {
+        const slot = top.contentDocument.getElementById('frame'); if (!slot) return;
+        // the game page is a second sandboxed page inside the menu page, where the game itself sits
+        if (!game || game.ownerDocument !== top.contentDocument) {
+          const f = pane(top.contentDocument, top.contentDocument.documentElement, 'position:fixed;border:0;background:#111;z-index:4'); f.id = 'mirror-game';
+          game = f; gameState = {};
+        }
+        paint(game, m.game, gameState);
+      }
+      const f = top.contentDocument.getElementById('mirror-game'), slot = top.contentDocument.getElementById('frame');
+      if (f && !game) f.remove();
+      else if (f && slot) { const r = slot.getBoundingClientRect(); Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); }
+    }
+
+    // Fill the copied canvases from the video and pictures.
+    (function draw() {
+      requestAnimationFrame(draw);
+      for (const f of [top, game]) {
+        const doc = f && f.contentDocument; if (!doc) continue;
+        for (const c of doc.querySelectorAll('canvas[data-m]')) {
+          const v = videos.get(+c.dataset.m), src = c.dataset.src;
+          if (v && v.readyState >= 2) c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          else if (src) {
+            const mark = src + c.width + 'x' + c.height; if (drawn.get(c) === mark) continue; drawn.set(c, mark);
+            const i = new Image(); i.onload = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); }; i.src = src;
+          }
+        }
+      }
+    })();
+
+    function dial() {
+      tried = performance.now();
+      if (peer) peer.destroy();
+      videos.clear(); conn = null;
+      const me = (peer = new window.Peer(PEER));
+      me.on('error', () => {});
+      me.on('call', (call) => {
+        const k = +call.metadata.k;
+        call.answer();
+        call.on('stream', (s) => {
+          const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = s;
+          v.play().catch(() => {}); videos.set(k, v);
+          s.getVideoTracks().forEach((track) => track.addEventListener('ended', () => { if (videos.get(k) === v) videos.delete(k); }));
+        });
+        call.on('close', () => videos.delete(k));
+      });
+      me.on('open', () => {
+        const c = me.connect(HOST, { reliable: true, metadata: { screen: 1 } });
+        c.on('open', () => { conn = c; heard = performance.now(); c.send({ t: 'hi' }); });
+        c.on('data', (m) => { if (m.t === 'full') { isFull = true; say('This room already has as many screens as it can show.'); } else if (m.t === 'snap' && me === peer) show(m); });
+      });
+    }
+    say(`Looking for room ${code}…`);
+    dial();
+    setInterval(() => {
+      const t = performance.now();
+      if (conn && conn.open) {
+        conn.send({ t: 'hi' });
+        // a still menu sends nothing, so only a closed link counts as lost
+        return;
+      }
+      if (isFull || t - tried < 8000) return;
+      say(`Can't reach room ${code}. Check the code and that the first screen is open. Still trying…`);
+      dial();
+    }, 2000);
+  }
+
+  window.Mirror = { source, screen };
+})();

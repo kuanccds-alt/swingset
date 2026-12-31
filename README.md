@@ -7,6 +7,7 @@ Open the page on a laptop or TV, then scan the code with up to four phones. Ther
 - `index.html`, `hub.js`: the big screen and game menu
 - `play.html`, `pad.js`: the phone, which owns the motion sensors
 - `net.js`: the link between them (WebRTC, with public MQTT relays as a fallback)
+- `mirror.js`: extra big screens (`?watch=CODE`) that copy the first one, for every game
 - `shared/swing.js`: reads swing, roll, cast and flip form from the sensors
 - `shared/aim.js`: pointing and swing direction for archery, darts, sword clash and derby
 - `games/`: one folder per game

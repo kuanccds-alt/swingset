@@ -25,7 +25,7 @@
   const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 12);
 
   // Big screen: four seats, one per phone. A phone that drops keeps its seat unless a new phone needs it.
-  function host({ ready, join, leave, data }) {
+  function host({ ready, join, leave, data, screen }) {
     let code = null;
     try { code = sessionStorage.getItem('ss-room'); } catch (e) {}
     if (!/^[A-Z]{5}$/.test(code || '')) code = letters(5, 'ABCDEFGHJKLMNPQRSTUVWXYZ');
@@ -79,6 +79,7 @@
       peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1500));
       peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); setTimeout(open, 3000); } });
       peer.on('connection', (c) => {
+        if (c.metadata && c.metadata.screen) { if (screen) screen(c, peer); return; }   // an extra big screen
         const id = c.metadata && c.metadata.id;
         c.on('data', (m) => receive(id, m, c));
         c.on('open', () => { const p = seats.find((s) => s && s.id === id); if (p && c.metadata.u) p.u = c; });

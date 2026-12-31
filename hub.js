@@ -4,6 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const COL = window.SEAT_COLORS;
+  const watching = (new URLSearchParams(location.search).get('watch') || '').toUpperCase();
+  if (/^[A-Z]{5}$/.test(watching)) return window.Mirror.screen(watching);   // this device only copies another screen
   // Each tile is its playing surface seen from above.
   const ART = {
     golf: '<rect width="400" height="300" fill="#2f7d3b"/><path d="M-20 260C80 300 120 190 190 170S330 150 350 60" stroke="#5fb84f" stroke-width="92" fill="none" stroke-linecap="round"/><ellipse cx="322" cy="78" rx="62" ry="48" fill="#8fdc6a"/><path d="M215 85c-26-6-46 18-26 34s52 4 48-14-10-18-22-20z" fill="#f0dca0"/><path d="M400 190c-46-8-60 30-34 52s34 20 34 20z" fill="#3aa0d8"/><circle cx="318" cy="76" r="5" fill="#143d1b"/><path d="M318 76V22l34 13-34 13" fill="#ff5a36" stroke="#fff" stroke-width="3"/><circle cx="60" cy="238" r="6" fill="#fff"/>',
@@ -103,7 +105,14 @@
     },
   };
 
+  const mirror = window.Mirror.source((n) => { $('screens').textContent = n ? `${n + 1} screens are showing this room.` : ''; });
+  const watch = (code) => { const u = new URL(location.href); u.searchParams.set('watch', code); location.href = u.href; };
+  const askCode = (input) => { const c = input.value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) watch(c); else input.focus(); };
+  $('other').onsubmit = (e) => { e.preventDefault(); askCode($('othercode')); };
+  $('mirrorgo').onclick = () => askCode($('in'));
+
   net = window.SwingNet.host({
+    screen: mirror,
     ready(code) {
       const url = new URL(`play.html?r=${code}${window.SwingNet.test}`, location.href).href;
       const q = window.qrcode(0, 'M'); q.addData(url); q.make();

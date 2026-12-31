@@ -9,6 +9,10 @@
 <style>
 body{overflow:hidden}
 #lobby{height:100vh;display:grid;grid-template-columns:minmax(290px,27vw) 1fr;gap:2.4vw;padding:3.2vh 2.4vw;overflow:auto}
+#other{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;line-height:1.25}
+#other span{flex-basis:100%}
+#other input{width:6.5em;padding:5px 8px;border:0;border-radius:6px;background:var(--line);color:var(--ink);font:700 16px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+#other button{padding:6px 12px;border-radius:6px;border:2px solid var(--line);font-size:14px}
 /* the join panel sits on running lanes: one lane per player */
 #side{display:flex;flex-direction:column;min-height:0;gap:2vh}
 #side h1{font-size:min(6.7vw,15vh)}
@@ -60,6 +64,7 @@ body{overflow:hidden}
     <h1>Swingset</h1>
     <p>Your phone is the club, the ball, the rod, the bat and the wheel.</p>
     <div id="join"><div id="qr">Making your code…</div><div><p>Scan to join, or open<br><a id="url" href="play.html" target="_blank" rel="noopener"></a> and type</p><div class="num" id="code">·····</div></div></div>
+    <form id="other"><span>More screens: open this page on each one and enter the first screen's code.</span><input id="othercode" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Code of the screen to copy"><button>Show it here</button><b id="screens" role="status"></b></form>
     <div id="lanes"></div>
   </section>
   <section id="games" aria-label="Games"></section>
@@ -74,6 +79,7 @@ body{overflow:hidden}
   <p>Open this page on a laptop or TV to see the games. This phone is the controller. Type the room code from the big screen:</p>
   <input id="in" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code">
   <button id="go">Join with this phone</button>
+  <button id="mirrorgo" class="plain">Show that room's big screen on this device</button>
   <button id="stay" class="plain">Use this device as the big screen instead</button>
 </div>
 <script src="vendor/qrcode.js"></script>
@@ -81,6 +87,7 @@ body{overflow:hidden}
 <script src="vendor/mqtt.min.js"></script>
 <script src="games.js"></script>
 <script src="net.js"></script>
+<script src="mirror.js"></script>
 <script src="hub.js"></script>
 </body>
 </html>
