@@ -1,12 +1,13 @@
 // Three holes, drawn from the same shapes the ball rolls on. x is right of the tee line, d is distance from the tee (metres).
 import { THREE, mesh, mat, canvasTexture, seeded } from '../../shared/kit.js';
+import { clock, groundMaterial, grass, leaves, water, light } from './scenery.js';
 export const HOLES = [
   { name: 'The Handshake', par: 4, path: [[0, 26], [0, 170], [26, 250], [40, 296]], width: 36, cup: [42, 303], green: [40, 300, 15, 13], slope: [-0.012, -0.012],
     bunkers: [[62, 290, 8, 10], [18, 292, 7, 6], [-24, 205, 9, 13]], water: [], wind: [1.5, 0], clear: 30 },
   { name: 'Carry On', par: 3, path: [[0, 118], [2, 130]], width: 26, cup: [-4, 136], green: [0, 134, 17, 12], slope: [0.016, -0.008],
-    bunkers: [[-25, 134, 7, 9], [20, 146, 8, 5]], water: [[2, 72, 46, 32]], wind: [-2.5, 1], clear: 34 },
+    bunkers: [[-25, 134, 7, 9], [20, 146, 8, 5]], water: [[4, 70, 27, 15]], wind: [-2.5, 1], clear: 34 },
   { name: 'The Long Way Home', par: 5, path: [[0, 26], [6, 150], [0, 235], [-34, 330], [-52, 430]], width: 38, cup: [-56, 446], green: [-54, 443, 16, 14], slope: [0.01, -0.018],
-    bunkers: [[34, 218, 9, 14], [-76, 440, 7, 11], [-33, 436, 6, 9]], water: [[-10, 283, 60, 11]], wind: [2, 2.5], clear: 34 },
+    bunkers: [[34, 218, 9, 14], [-76, 440, 7, 11], [-33, 436, 6, 9]], water: [[-14, 283, 34, 8]], wind: [2, 2.5], clear: 34 },
 ];
 const inside = (e, x, d) => { const a = (x - e[0]) / e[2], b = (d - e[1]) / e[3]; return a * a + b * b < 1; };
 function nearPath(path, x, d) {
@@ -23,41 +24,74 @@ export function buildHole(h, n) {
     if (inside([h.green[0], h.green[1], h.green[2] + 4, h.green[3] + 4], x, d)) return 'fringe';
     return nearPath(h.path, x, d) < h.width / 2 ? 'fairway' : 'rough';
   };
+  // Heights are for the eye: the fairway and green are level, sand is scooped out with a lip, water sits low in its
+  // banks, and the ground rolls up into mounds away from the line of play.
+  const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const radius = (e, x, d) => Math.hypot((x - e[0]) / e[2], (d - e[1]) / e[3]);
+  const lumps = (x, d) => Math.sin(x * 0.071 + d * 0.033) * 0.6 + Math.sin(x * 0.029 - d * 0.057 + 2) + Math.sin(x * 0.19 + d * 0.17) * 0.18;
+  const height = (x, d) => {
+    let y = 0;
+    for (const w of h.water) { const r = radius(w, x, d); if (r < 1.3) return -1.1 * (1 - smooth(0.86, 1.3, r)); }
+    for (const b of h.bunkers) { const r = radius(b, x, d); if (r < 1.35) return r < 1 ? -0.55 * (1 - smooth(0.62, 1, r)) + 0.16 * smooth(0.75, 1, r) : 0.16 * (1 - smooth(1, 1.35, r)); }
+    const off = Math.min(nearPath([[0, 0], ...h.path, h.cup], x, d) - h.width / 2, (radius(h.green, x, d) - 1) * Math.max(h.green[2], h.green[3]) - 5);
+    if (off > 2) y = (lumps(x, d) + 1.1) * smooth(2, 34, off) * 1.9;
+    for (const w of h.water) y *= smooth(1.3, 2.1, radius(w, x, d));
+    return Math.max(-0.1, y);
+  };
   const trees = [];
   for (let i = 0; i < 1400 && trees.length < 330; i++) {
     const x = X0 + rnd() * W, d = D0 + rnd() * L, off = nearPath([[0, 0], ...h.path, h.cup], x, d);
     if (off < h.clear + rnd() * 10 || h.water.some((w) => inside([w[0], w[1], w[2] + 5, w[3] + 5], x, d)) || trees.some((t) => Math.hypot(t.x - x, t.d - d) < 4.5)) continue;
-    trees.push({ x, d, r: 2.2 + rnd() * 1.6, h: 8 + rnd() * 8, tall: rnd() < 0.55 });
+    trees.push({ x, d, y: height(x, d), r: 2.2 + rnd() * 1.6, h: 8 + rnd() * 8, tall: rnd() < 0.55, hue: rnd() < 0.12 ? 0.1 : 0.24 + rnd() * 0.06 });
   }
   const pxm = Math.min(10, 4096 / L), paint = (c, w, hh) => {
     const sx = w / W, sy = hh / L, X = (x) => (x - X0) * sx, Y = (d) => hh - (d - D0) * sy;
     const oval = (e, grow = 0) => { c.beginPath(); c.ellipse(X(e[0]), Y(e[1]), (e[2] + grow) * sx, (e[3] + grow) * sy, 0, 0, 7); };
     const line = (wd, col) => { c.strokeStyle = col; c.lineWidth = wd * sx; c.lineCap = c.lineJoin = 'round'; c.beginPath(); h.path.forEach((p) => c.lineTo(X(p[0]), Y(p[1]))); c.stroke(); };
-    c.fillStyle = '#3f7a35'; c.fillRect(0, 0, w, hh);
+    c.fillStyle = '#3a7030'; c.fillRect(0, 0, w, hh);
     for (let i = 0; i < 5000; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(25,60,22,.10)' : 'rgba(160,190,80,.09)'; c.beginPath(); c.arc(rnd() * w, rnd() * hh, 4 + rnd() * 26, 0, 7); c.fill(); }
     line(h.width + 5, '#4f913e'); line(h.width, '#6bb04c');
     c.save(); c.globalCompositeOperation = 'source-atop'; c.restore();
     // mowing stripes, clipped to the fairway by drawing short thick dashes across it
     c.save(); c.setLineDash([9 * sy, 9 * sy]); c.lineCap = 'butt'; c.strokeStyle = 'rgba(255,255,190,.10)'; c.lineWidth = h.width * sx; c.beginPath(); h.path.forEach((p) => c.lineTo(X(p[0]), Y(p[1]))); c.stroke(); c.restore();
     c.fillStyle = '#7cc258'; c.fillRect(X(-4), Y(5), 8 * sx, 10 * sy);
-    for (const b of h.bunkers) { oval(b, 1); c.fillStyle = '#4a8a3a'; c.fill(); oval(b); c.fillStyle = '#ecd9a0'; c.fill(); }
+    for (const b of h.bunkers) { oval(b, 1.2); c.fillStyle = '#5d9a3f'; c.fill(); oval(b, 0.3); c.fillStyle = '#b99a5c'; c.fill(); const sg = c.createRadialGradient(X(b[0]), Y(b[1]), 0, X(b[0]), Y(b[1]), Math.max(b[2], b[3]) * sx); sg.addColorStop(0, '#f6e4ab'); sg.addColorStop(1, '#dcbf78'); oval(b, -0.25); c.fillStyle = sg; c.fill(); }
     oval(h.green, 4); c.fillStyle = '#7cc258'; c.fill(); oval(h.green); c.fillStyle = '#97db70'; c.fill();
-    for (const wt of h.water) { oval(wt, 1.6); c.fillStyle = '#c9b57a'; c.fill(); oval(wt); c.fillStyle = '#1f7fb0'; c.fill(); }
+    for (const wt of h.water) { oval(wt, 2.6); c.fillStyle = '#8a7448'; c.fill(); oval(wt, 0.6); c.fillStyle = '#5c5134'; c.fill(); oval(wt, -0.5); c.fillStyle = '#1d4a4c'; c.fill(); }
   };
   const tex = canvasTexture(Math.round(W * pxm), Math.round(L * pxm), paint);
-  const ground = mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }), (X0 + X1) / 2, 0, -(D0 + D1) / 2, g, false); ground.rotation.x = -Math.PI / 2;
-  // fine grass grain, so the turf holds up when the camera is close
-  const grain = canvasTexture(256, 256, (c) => { for (let i = 0; i < 9000; i++) { const v = rnd() < 0.5; c.strokeStyle = v ? 'rgba(10,40,10,.35)' : 'rgba(235,255,170,.28)'; const x = rnd() * 256, y = rnd() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rnd() * 3 - 1.5, y - 3 - rnd() * 4); c.stroke(); } }, [W / 1.6, L / 1.6]);
-  const over = mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: grain, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), ground.position.x, 0.002, ground.position.z, g, false); over.rotation.x = -Math.PI / 2;
-  const far = mesh(new THREE.CircleGeometry(1000, 40), '#4d8240', 0, -0.4, -200, g, false); far.rotation.x = -Math.PI / 2;
-  for (const w of h.water) { const m = mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ color: '#2b93c4', roughness: 0.12, metalness: 0.35 }), w[0], 0.03, -w[1], g, false); m.scale.set(w[2], w[3], 1); m.rotation.x = -Math.PI / 2; }
-  // trees
+  // a second, simple painting that says what each patch is made of, so it gets the right grain
+  const maskTex = canvasTexture(Math.round(W * pxm / 4), Math.round(L * pxm / 4), (c, w, hh) => {
+    const sx = w / W, sy = hh / L, X = (x) => (x - X0) * sx, Y = (d) => hh - (d - D0) * sy;
+    const oval = (e, col, grow = 0) => { c.fillStyle = col; c.beginPath(); c.ellipse(X(e[0]), Y(e[1]), (e[2] + grow) * sx, (e[3] + grow) * sy, 0, 0, 7); c.fill(); };
+    c.fillStyle = '#0000ff'; c.fillRect(0, 0, w, hh); c.strokeStyle = '#000000'; c.lineWidth = h.width * sx; c.lineCap = c.lineJoin = 'round'; c.beginPath(); h.path.forEach((p) => c.lineTo(X(p[0]), Y(p[1]))); c.stroke();
+    oval(h.green, '#000000', 4); oval(h.green, '#00ff00'); for (const b of h.bunkers) oval(b, '#ff0000'); for (const wt of h.water) oval(wt, '#ff0000', 2);
+  });
+  maskTex.colorSpace = THREE.NoColorSpace;
+  const skin = groundMaterial(tex, maskTex, X0, D0, W, L), geo = new THREE.PlaneGeometry(W, L, Math.round(W / 1.2), Math.round(L / 1.2)), at = geo.attributes.position;
+  const mx = (X0 + X1) / 2, md = (D0 + D1) / 2;
+  for (let i = 0; i < at.count; i++) at.setZ(i, height(mx + at.getX(i), md + at.getY(i)));
+  geo.computeVertexNormals();
+  const ground = mesh(geo, skin.material, mx, 0, -md, g, false); ground.rotation.x = -Math.PI / 2;
+  const far = mesh(new THREE.CircleGeometry(1000, 40), '#3a6c30', 0, -2.5, -200, g, false); far.rotation.x = -Math.PI / 2;
+  for (const w of h.water) { const m = mesh(new THREE.CircleGeometry(1, 72), water(), w[0], -0.38, -w[1], g, false); m.scale.set(w[2] * 1.12, w[3] * 1.12, 1); m.rotation.x = -Math.PI / 2; m.receiveShadow = false; }
+  // grass: thick in the rough and round the banks, short tufts on the tee and fairway edges
+  const spots = [], tuft = (x, d, s) => { const k = surface(x, d); if (k === 'green' || k === 'bunker' || k === 'water' || k === 'fringe') return; spots.push({ x, d, y: height(x, d), s: k === 'rough' ? s : s * 0.22 }); };
+  const line = [[0, -8], ...h.path, h.cup];
+  for (let i = 1; i < line.length; i++) { const [ax, ad] = line[i - 1], [bx, bd] = line[i], len = Math.hypot(bx - ax, bd - ad) || 1, nx = (bd - ad) / len, nd = -(bx - ax) / len;
+    for (let n2 = 0; n2 < len * 70; n2++) { const k = rnd(), side = rnd() < 0.5 ? -1 : 1, off = h.width / 2 - 1 + Math.pow(rnd(), 1.5) * 30; tuft(ax + (bx - ax) * k + nx * off * side, ad + (bd - ad) * k + nd * off * side, 0.13 + rnd() * 0.19); } }
+  for (let i = 0; i < 2600; i++) tuft((rnd() - 0.5) * 26, rnd() * 34 - 8, 0.2 + rnd() * 0.2);
+  for (const w of h.water) for (let i = 0; i < 900; i++) { const a = rnd() * 6.283, r = 1.14 + rnd() * 0.22, x = w[0] + Math.cos(a) * w[2] * r, d = w[1] + Math.sin(a) * w[3] * r; spots.push({ x, d, y: height(x, d) - 0.05, s: 0.2 + rnd() * 0.3 }); }
+  for (const b of h.bunkers) for (let i = 0; i < 260; i++) { const a = rnd() * 6.283, x = b[0] + Math.cos(a) * b[2] * 1.12, d = b[1] + Math.sin(a) * b[3] * 1.12; tuft(x, d, 0.18 + rnd() * 0.12); }
+  const blades = grass(spots, rnd); g.add(blades);
+  // trees: a dark heart for shade, then leaves around it
   const dm = new THREE.Object3D(), kinds = [trees.filter((t) => t.tall), trees.filter((t) => !t.tall)];
-  const inst = (geo, m, list, set) => { const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = true; im.receiveShadow = true; list.forEach((t, i) => { set(t); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, new THREE.Color().setHSL(0.27 + rnd() * 0.07, 0.42, 0.24 + rnd() * 0.12)); }); g.add(im); };
-  const bark = mat('#5d4430'), white = () => new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.95, flatShading: true });
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 1, 6), bark, trees.length); trees.forEach((t, i) => { dm.position.set(t.x, t.h * 0.2, -t.d); dm.scale.set(1, t.h * 0.42, 1); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix); }); trunk.castShadow = true; g.add(trunk);
-  for (const [k, w] of [[0.42, 1], [0.66, 0.74], [0.86, 0.46]]) inst(new THREE.ConeGeometry(1, 1, 8), white(), kinds[0], (t) => { dm.position.set(t.x, t.h * k, -t.d); dm.scale.set(t.r * w, t.h * 0.42, t.r * w); });
-  for (const [k, w, ox] of [[0.6, 1.15, 0], [0.8, 0.8, 0.5]]) inst(new THREE.IcosahedronGeometry(1, 1), white(), kinds[1], (t) => { dm.position.set(t.x + ox, t.h * k, -t.d + ox); dm.scale.set(t.r * w, t.h * 0.27, t.r * w); });
+  const inst = (geo2, list, set) => { const im = new THREE.InstancedMesh(geo2, new THREE.MeshStandardMaterial({ color: '#fff', roughness: 1, flatShading: true }), list.length); im.castShadow = true; im.receiveShadow = true; list.forEach((t, i) => { set(t); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, new THREE.Color().setHSL(t.hue, 0.45, 0.17 + rnd() * 0.07)); }); g.add(im); };
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.36, 1, 7), mat('#5d4430'), trees.length); trees.forEach((t, i) => { dm.position.set(t.x, t.y + t.h * 0.25, -t.d); dm.scale.set(1, t.h * 0.55, 1); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix); }); trunk.castShadow = true; g.add(trunk);
+  for (const [k, w] of [[0.45, 0.72], [0.68, 0.52], [0.88, 0.3]]) inst(new THREE.ConeGeometry(1, 1, 8), kinds[0], (t) => { dm.position.set(t.x, t.y + t.h * k, -t.d); dm.scale.set(t.r * w, t.h * 0.4, t.r * w); });
+  inst(new THREE.IcosahedronGeometry(1, 1), kinds[1], (t) => { dm.position.set(t.x, t.y + t.h * 0.66, -t.d); dm.scale.set(t.r * 0.72, t.h * 0.18, t.r * 0.72); });
+  const crown = leaves(trees, rnd); g.add(crown.mesh);
+  const sun = light(trees.filter((t) => nearPath(h.path, t.x, t.d) < h.clear + 22), rnd); g.add(sun.group);
   // hills behind
   for (let i = 0; i < 16; i++) { const a = -Math.PI * (0.02 + i / 15 * 0.96), m = mesh(new THREE.SphereGeometry(1, 20, 10), new THREE.MeshStandardMaterial({ color: i % 2 ? '#5c8f6a' : '#4c7f5c', roughness: 1 }), Math.cos(a) * 620, -20, Math.sin(a) * 620 - 150, g, false); m.scale.set(170 + rnd() * 90, 45 + rnd() * 60, 90); }
   // flag and cup
@@ -75,5 +109,5 @@ export function buildHole(h, n) {
   // the map in the corner reuses the painting
   function drawMap(cv) { const ch = 620, cw = Math.round(ch * W / L); cv.width = cw; cv.height = ch; return { X: (x) => (x - X0) / W * cw, Y: (z) => ch - (-z - D0) / L * ch, img: tex.image, cw, ch }; }
   const tree = (p) => { for (const t of trees) if (p[1] < t.h && p[1] > 0.3 && Math.abs(p[0] - t.x) < t.r && Math.hypot(p[0] - t.x, -p[2] - t.d) < (p[1] < t.h * 0.28 ? 0.4 : t.r * 0.62)) return t; return null; };
-  return { group: g, surface, tree, slope: h.slope, cup: h.cup, wind: [h.wind[0], -h.wind[1]], flag, cloth, arrows, drawMap, dispose() { tex.dispose(); grain.dispose(); } };
+  return { group: g, surface, height, tree, update(t, eye) { clock.value = t; sun.update(t, eye); }, slope: h.slope, cup: h.cup, wind: [h.wind[0], -h.wind[1]], flag, cloth, arrows, drawMap, dispose() { tex.dispose(); maskTex.dispose(); skin.dispose(); crown.tex.dispose(); sun.tex.dispose(); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } };
 }

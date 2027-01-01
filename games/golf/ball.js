@@ -59,10 +59,11 @@ export class Ball {
 // Turns a judged swing into a launch. `forgive` scales how much face and path errors count.
 export function launchFrom(club, hit, form, { full, forgive, lie }) {
   const rad = Math.PI / 180;
-  if (club.putter) return { speed: Math.min(11, hit.speed * rad * 1.75), launch: 0, spin: 0, tilt: 0, turn: hit.face * 0.45 * forgive * rad, power: 0 };
-  const power = Math.min(1.08, form.power) * (0.84 + 0.16 * form.tempo) * (0.86 + 0.14 * form.release);
+  // a putt is paced by the length of the stroke as much as its speed, so a jab cannot send it off the green
+  if (club.putter) return { speed: Math.min(5.5, Math.min(hit.speed, Math.max(4, hit.back) * 6.5) * rad * 1.5), launch: 0, spin: 0, tilt: 0, turn: Math.max(-12, Math.min(12, hit.face * 0.35 * forgive)) * rad, power: 0 };
+  const power = Math.min(1.08, Math.pow(Math.max(0, form.power), 0.7)) * (0.94 + 0.06 * form.tempo) * (0.94 + 0.06 * form.release);
   const lk = lie === 'rough' ? 0.86 : lie === 'bunker' ? (club.id === 'SW' ? 0.92 : 0.6) : 1;
-  const face = hit.face * forgive, path = hit.path * forgive, miss = 1 - (1 - form.strike) * 0.35 * Math.min(1, forgive + 0.2);
+  const face = Math.max(-25, Math.min(25, hit.face)) * forgive, path = Math.max(-25, Math.min(25, hit.path)) * forgive, miss = 1 - (1 - form.strike) * 0.35 * Math.min(1, forgive + 0.2);
   const tilt = Math.max(-0.8, Math.min(0.8, Math.atan2(Math.sin((face - path) * rad), Math.sin((club.launch + club.loft) / 2 * rad))));
   return { speed: club.v * power * club.smash * miss * lk, launch: club.launch * (0.75 + 0.25 * Math.min(1, power)), spin: club.spin * Math.min(1, power + 0.1) * (lie === 'rough' ? 0.6 : 1), tilt, turn: (face * 0.8 + path * 0.2) * rad, power, clubSpeed: club.v * power };
 }

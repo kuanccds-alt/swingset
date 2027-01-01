@@ -58,8 +58,10 @@ export class Arc {
   moved(q) { return Math.acos(clamp(dot(rot(q, [0,1,0]), this.c0), -1, 1)) / D; }        // degrees from set-up
   anchor(q) { this.c0 = rot(q, [0,1,0]); this.f0 = rot(q, [0,0,-1]); this.forget(); this.start = null; }
   forget() { this.t = null; this.th = 0; this.last = null; this.best = 0; this.frozen = false; }
+  // Which way is the target, if this point were the top of the back swing.
+  aimFrom(c) { const k = dot(c, this.c0), b = [c[0] - (0.5 + 0.5 * k) * this.c0[0], 0, c[2] - (0.5 + 0.5 * k) * this.c0[2]]; return Math.hypot(b[0], b[2]) < 0.04 ? null : unit(b.map((v) => -v)); }
   learn(c) {
-    const k = dot(c, this.c0), b = [c[0] - k * this.c0[0], 0, c[2] - k * this.c0[2]]; if (Math.hypot(b[0], b[2]) < 0.04) return;   // sideways from the set-up line, not from any lean in the grip
+    const k = dot(c, this.c0), b = [c[0] - (0.5 + 0.5 * k) * this.c0[0], 0, c[2] - (0.5 + 0.5 * k) * this.c0[2]]; if (Math.hypot(b[0], b[2]) < 0.04) return;   // sideways from the set-up line, not from any lean in the grip
     this.t = unit(b.map((v) => -v)); this.r = cross(this.t, UP);                          // towards the target, and to its right
     this.d = this.up ? UP : unit(sub(this.c0, this.t.map((v) => v * dot(this.c0, this.t))));
     this.m = cross(this.d, this.t); this.th0 = this.th = Math.atan2(dot(this.c0, this.t), dot(this.c0, this.d)) / D;
@@ -78,8 +80,9 @@ export class Arc {
     // Coming back to the set-up position starts afresh: whichever way you go next is the back swing.
     let relearned = false;
     if (!this.frozen) {
-      if (moved < 8) this.best = 0;
-      else if (moved >= this.commit && moved > this.best + 1 && moved < 100) { const had = this.t; this.learn(c); this.best = moved; relearned = had !== this.t; this.last = relearned ? null : this.last; }
+      // Once there has been a real back swing its side is settled: swinging through, however far, never turns the game round.
+      if (moved < 8) { if (this.best < 30) this.best = 0; }
+      else if (moved >= this.commit && moved > this.best + 1 && moved < 60 && (this.best < 30 || (this.aimFrom(c) && dot(this.aimFrom(c), this.t || [0, 0, 0]) > 0))) { const had = this.t; this.learn(c); this.best = moved; relearned = had !== this.t; this.last = relearned ? null : this.last; }
     }
     const raw = Math.atan2(dot(c, this.t), dot(c, this.d)) / D;
     this.th += wrap(raw - this.th);                                    // keeps counting past 180
@@ -138,14 +141,17 @@ export class GolfSwing {
       if (s.th < (this.putter ? -1.5 : -6)) { this.state = 'back'; this.t0 = this.arc.start ?? p.t; this.low = s.th; this.tTop = t; this.path = []; }
     } else if (this.state === 'back') {
       if (s.th < this.low) { this.low = s.th; this.tTop = t; }
-      if (s.th > this.low + (this.putter ? 1 : 5) && s.rate > (this.putter ? 4 : 50)) {
+      if (s.th > this.low + (this.putter ? 1 : 5) && s.rate > (this.putter ? 3 : 15)) {
         if (this.low > -this.min) { if (s.moved < this.arc.commit * 0.4) { this.reset(); this.arc.forget(); } return null; }           // a waggle, not a swing
-        this.state = 'down'; this.arc.frozen = true; this.peak = 0; this.log = [p];
+        this.state = 'down'; this.arc.frozen = true; this.peak = 0; this.log = [p]; this.fastest = 0; this.on = { th: s.th, t };
       } else if (t - this.t0 > 6) this.reset();
     }
     if (this.state === 'down') {
-      this.log.push(s); if (s.rate > this.peak) { this.peak = s.rate; this.tPeak = (s.t + p.t) / 2; }
-      if (s.th < 0 && s.rate < (this.putter ? 0.5 : 20) && t - this.tTop > 0.25) { this.reset(); return { type: 'stopped' }; }
+      this.log.push(s);
+      // Speed over at least 50 ms: phones deliver readings in clumps, and one short gap reads as a huge or a tiny speed.
+      const v = this.windowed(s); if (v > this.fastest) { this.fastest = v; this.tPeak = s.t; }
+      if (s.th > this.on.th + 2) this.on = { th: s.th, t };
+      if (s.th < 0 && t - this.on.t > 0.8) { this.reset(); return { type: 'stopped' }; }
       if (p.th < 0 && s.th >= 0) return this.strike(p, s);
     } else if (this.state === 'through') {
       this.peakAfter = Math.max(this.peakAfter, s.rate); this.high = Math.max(this.high, s.th);
@@ -153,13 +159,13 @@ export class GolfSwing {
     }
     return null;
   }
+  windowed(s) { const L = this.log; let i = L.length - 1; while (i > 0 && s.t - L[i].t < 0.05) i--; return s.t > L[i].t ? (s.th - L[i].th) / (s.t - L[i].t) : 0; }
   strike(p, s) {
     const k = clamp(-p.th / (s.th - p.th || 1), 0, 1), ti = p.t + (s.t - p.t) * k;
-    const prior = this.log.length > 2 ? this.log[this.log.length - 3] : null;
     const back = this.tTop - this.t0, down = ti - this.tTop;
-    // speed over the last few samples is steadier than one gap between readings
-    const speed = prior && s.t > prior.t ? Math.max(s.rate, (s.th - prior.th) / (s.t - prior.t)) : s.rate;
-    this.hit = { type: 'strike', t: ti, speed, peak: Math.max(this.peak, speed), back: -this.low, tBack: back, tDown: down, tempo: back / Math.max(0.05, down),
+    // Mostly the fastest part of the downswing, partly the speed at the ball, so easing off just before it is not ruinous.
+    const at = Math.max(0, this.windowed(s)), top = Math.max(this.fastest, at), speed = 0.35 * at + 0.65 * top;
+    this.hit = { type: 'strike', t: ti, speed, peak: top, back: -this.low, tBack: back, tDown: down, tempo: back / Math.max(0.05, down),
       face: mixAngle(p, s, k, 'face'), path: clamp(s.path, -90, 90), off: mix(p, s, k, 'off'), early: Math.max(0, ti - (this.tPeak || ti)) };
     this.state = 'through'; this.high = s.th; this.peakAfter = 0; return this.hit;
   }
@@ -239,17 +245,20 @@ export class CastSwing {
     let s = this.arc.read(q, t);
     if (this.arc.t && this.phase === 'ready' && s.moved < 7) { this.arc.forget(); s = this.arc.read(q, t); }
     if (s.relearned && this.phase === 'back') { this.low = s.th; this.tLow = t; }
-    this.s = s; this.hist.push({ t, th: s.th }); while (this.hist.length > 2 && t - this.hist[1].t > 0.1) this.hist.shift();
+    this.s = s; this.now = t; this.hist.push({ t, th: s.th }); while (this.hist.length > 2 && t - this.hist[1].t > 0.1) this.hist.shift();
     if (this.phase === 'ready' || this.phase === 'back') {
-      if (s.th < -22) { this.phase = 'back'; if (s.th < this.low) { this.low = s.th; this.tLow = t; } }
-      if (this.phase === 'back' && s.th > this.low + 12 && s.rate > 90) { this.phase = 'forward'; this.arc.frozen = true; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
+      if (s.th < -28) { this.phase = 'back'; if (s.th < this.low) { this.low = s.th; this.tLow = t; } }
+      if (this.phase === 'back' && s.th > this.low + 15 && s.rate > 120) { this.phase = 'forward'; this.arc.frozen = true; this.peak = 0; this.path = 0; this.pause = t - this.tLow; this.high = s.th; }
     }
     if (this.phase === 'forward') {
       // Speed over at least 60 ms. Phones deliver readings in clumps, and one short gap would look like a huge flick.
       let old = this.hist[0]; for (const h of this.hist) if (t - h.t >= 0.06) old = h; const v = (s.th - old.th) / Math.max(0.06, t - old.t);
       if (v > this.peak) { this.peak = v; this.path = s.path; }
       this.high = Math.max(this.high, s.th);
-      if (s.rate < this.peak * 0.3 || s.rate < 40) { const r = this.shot(); this.arc.frozen = false; this.phase = 'ready'; this.low = 0; if (r) return r; }
+      if (s.rate < this.peak * 0.3 || s.rate < 40) {
+        // Only a real flick casts by itself. Anything gentler is waving the rod about, unless the button lifts straight after.
+        const flick = this.peak >= 320 && this.high - this.low >= 60, r = this.shot(); this.arc.frozen = false; this.phase = 'ready'; this.low = 0; this.tDone = t; if (r && flick) return r;
+      }
     }
     return null;
   }
@@ -261,7 +270,7 @@ export class CastSwing {
   }
   // The cast as it stands right now: the finished stroke, or the one in progress when the button lifts.
   shot() {
-    if (this.peak < 110) return null;
+    if (this.peak < 160) return null;
     const power = clamp((this.peak - 130) / 1250, 0, 1), pause = this.pause || 0;
     const waited = clamp(1 - Math.abs(pause - 0.45) / 0.9, 0, 1), back = clamp((-this.low - 25) / 70, 0, 1);
     // 120 m takes a very fast flick, a full back swing and a short pause at the back, all at once
@@ -271,7 +280,8 @@ export class CastSwing {
     this.best = { dist, dir, neat: clamp(0.6 + waited * 0.4, 0, 1), power, waited, back, tip };
     return this.best;
   }
-  finish() { return this.phase === 'forward' ? this.shot() || this.best : this.best; }
+  // the button lifted: cast the stroke in progress, or one that ended a moment ago, and nothing older than that
+  finish() { if (this.phase === 'forward') return this.shot(); return this.best && this.now - this.tDone < 0.5 ? this.best : null; }
 }
 
 // A flip. Works for a wrist flick in the hand and for a real toss onto something soft.

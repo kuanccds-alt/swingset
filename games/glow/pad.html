@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Glowblade controller</title>
+<link rel="stylesheet" href="../../shared/pad.css"><style>
+#last{font:900 84px/1 Big,sans-serif;text-align:center;min-height:90px;text-shadow:0 0 22px currentColor}
+#drag{flex:2;min-height:220px;border:3px dashed rgba(255,246,236,.5);border-radius:16px;display:grid;place-items:center;font-weight:700;touch-action:none;text-align:center}
+body.playing #main{display:none}body.playing #last{flex:1;display:grid;place-items:center;font-size:160px}
+body.playing.touching #last{flex:0 0 90px;font-size:80px}
+</style></head><body>
+<main><div id="title">Glowblade</div><p id="text"></p><div id="last"></div><div id="drag" hidden>Swipe here</div>
+<div class="row" id="pick"><button id="prev">‹ Song</button><button id="next">Song ›</button></div>
+<div class="row"><button id="centre">Point at the screen, tap to centre</button></div><button id="main"></button></main><div id="glow"></div>
+<script src="../../shared/bridge-pad.js"></script><script type="module" src="pad.js"></script></body></html>
