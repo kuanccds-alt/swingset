@@ -12,6 +12,8 @@ let level = START; try { const v = localStorage.getItem('glow-level'); if (v !==
 let games = 0, seed = Math.floor(Math.random() * 1e6), chart = build(song, seed, level);
 const songs = [...SONGS];                                       // grows by one when somebody brings their own
 const songTime = () => (performance.now() - t0) / 1000 - latency();
+// A far-off player sees the arrows late and their swipe arrives late, so their lane is judged that much behind.
+const behind = (i) => (window.parent.HUB.delay ? window.parent.HUB.delay(who[i]) : 0);
 
 const link = connect({
   join(s) { refresh(); tell(s); },
@@ -112,7 +114,7 @@ function swipe(i, angle, age) {
     const d = nearest(angle, LEVELS[level].slant ? 8 : 4);
     callout(i, `${ARROWS[d]} ${DIRS[d]}`, COLORS[d]); return;
   }
-  const n = tracks[i].swipe(angle, songTime(), age);
+  const n = tracks[i].swipe(angle, songTime() - behind(i), age);
   if (!n) return;
   view.shatter(i, n, angle);
   callout(i, n.hit === 'perfect' ? 'PERFECT' : n.err < 0 ? 'Good, early' : 'Good, late', n.hit === 'perfect' ? '#fff' : COLORS[n.d]);
@@ -145,9 +147,9 @@ requestAnimationFrame(function step(ms) {
     now = songTime();
     if (phase === 'count' && now >= 0) phase = 'play';
     player.tick(now);
-    tracks.forEach((t, i) => t.sweep(now).forEach((n) => { view.miss(i, n); fx('miss'); callout(i, 'Miss', '#ff4d6a'); }));
+    tracks.forEach((t, i) => t.sweep(now - behind(i)).forEach((n) => { view.miss(i, n); fx('miss'); callout(i, 'Miss', '#ff4d6a'); }));
     hud(); $('progress').firstChild.style.transform = `scaleX(${clamp(now / chart.end, 0, 1)})`;
-    if (now > chart.end) { finish(); now = null; }
+    if (now > chart.end + Math.max(0, ...who.map((s, i) => behind(i)))) { finish(); now = null; }
   }
   view.side($('setup').hidden ? 0 : 0.17);
   view.draw(dt, now, tracks, chart.beat, LEVELS[level].ahead);

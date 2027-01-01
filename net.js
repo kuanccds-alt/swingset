@@ -10,11 +10,17 @@
     { url: 'wss://broker.emqx.io:8084/mqtt', gap: 110 },
   ];
   const PEER = testPeer && testPeer !== 'off'
-    ? { host: testPeer.split(':')[0], port: +testPeer.split(':')[1], path: '/', secure: false, config: { iceServers: [] } } : {};
+    ? { host: testPeer.split(':')[0], port: +testPeer.split(':')[1], path: '/', secure: false, config: { iceServers: [] } }
+    // PeerJS's own servers, plus address finders that also answer from mainland China (Google's don't).
+    : { config: { sdpSemantics: 'unified-plan', iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun.miwifi.com:3478', 'stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } };
   const PREFIX = 'swingset-v1-', SEATS = 4;
   const now = () => performance.now();
   const parse = (d) => { try { const m = JSON.parse(d.toString()); return m && typeof m === 'object' ? m : null; } catch (e) { return null; } };
   const peerOn = () => window.Peer && testPeer !== 'off';
+  // The quickest of the last few round trips: distance is always there, a busy page only now and then.
+  function typical(list, t) { list.push(t); if (list.length > 7) list.shift(); return Math.min(...list); }
   const clients = (onUp) => RELAYS.map(({ url, gap }, rank) => {
     const c = window.mqtt.connect(url, { reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 30 });
     c.on('connect', () => onUp(c)); c.on('error', () => {});
@@ -40,6 +46,7 @@
       let p = seats[i];
       if (!p || p.id !== id) p = seats[i] = { id, seat: i, on: false, r: null, u: null, relay: null, seen: 0, name: '', lefty: false };
       const fresh = !p.on || m.fresh;
+      if (fresh) p.last = 0;
       p.on = true; p.seen = now(); p.name = cleanName(m.name) || 'Player ' + (i + 1); p.lefty = !!m.lefty;
       return { p, fresh };
     }
@@ -51,6 +58,11 @@
     function receive(id, m, via) {
       if (!/^[a-z0-9]{8,24}$/.test(id || '') || !m) return;
       let p = seats.find((s) => s && s.id === id);
+      if (m.t === 'echo') {                                  // the phone is timing its relays to pick the quickest
+        if (via.publish) publish(via, root + 'down/' + id, { t: 'echo', at: m.at });
+        if (p) p.seen = now();
+        return;
+      }
       if (m.t === 'hello') {
         const h = hello(id, m);
         if (!h) { if (via.publish) publish(via, root + 'down/' + id, { t: 'full' }); else via.send({ t: 'full' }); return; }
@@ -64,7 +76,12 @@
       p.seen = now();
       if (via.publish) p.relay = via;
       if (m.t === 'bye') return drop(p);
-      if (m.t !== 'pong') data(p.seat, m);
+      if (m.t === 'pong') {                                  // how far away is this phone, there and back, in ms
+        const t = now() - m.at; if (t >= 0 && t < 10000) p.rtt = typical(p.trips || (p.trips = []), t);
+        return;
+      }
+      if (m.s) { if (m.s < p.last) return; p.last = m.s; }    // quick-channel readings can overtake each other
+      data(p.seat, m);
     }
     function drop(p) { if (!p.on) return; p.on = false; try { p.r && p.r.close(); p.u && p.u.close(); } catch (e) {} p.r = p.u = null; leave(p.seat); }
 
@@ -87,7 +104,7 @@
     })();
     setInterval(() => seats.forEach((p) => {
       if (!p || !p.on) return;
-      if (now() - p.seen > 7000) drop(p); else sendTo(p, { t: 'ping' });
+      if (now() - p.seen > 7000) drop(p); else sendTo(p, { t: 'ping', at: now() });
     }), 1500);
     return { code, seats, send: (i, m) => sendTo(seats[i], m) };
   }
@@ -97,18 +114,29 @@
     const root = PREFIX + code + '/';
     let r = null, u = null, relay = null, heard = 0, peer = null, dead = false, shown = '';
     const born = now(), isDirect = () => r && r.open;
+    const trips = [], timed = [];                          // round trip through each relay, and when it was measured
+    let seq = Date.now();
     const show = (s) => { if (s !== shown) onStatus((shown = s)); };
     const hello = (fresh) => ({ t: 'hello', ...info(), fresh });
     const up = (c, m) => publish(c, root + 'up', { i: id, m });
     function receive(m, via) {
       if (!m || dead) return;
       heard = now();
-      if (via && (!relay || via.rank <= relay.rank)) relay = via;
+      if (via && (!relay || (trips[via.rank] == null && trips[relay.rank] == null && via.rank < relay.rank))) relay = via;
+      if (m.t === 'echo') { if (via) quickest(via, now() - m.at); return; }
       if (m.t === 'full') { dead = true; return show('full'); }
       show(isDirect() ? 'direct' : 'relay');
-      if (m.t === 'ping') return api.send({ t: 'pong' });
+      if (m.t === 'ping') return api.send({ t: 'pong', at: m.at });
       onMessage(m);
     }
+    function quickest(via, trip) {
+      const k = via.rank, t = now();
+      trips[k] = trips[k] == null ? trip : trips[k] * 0.6 + trip * 0.4; timed[k] = t;
+      cs.forEach((c) => { if (t - timed[c.rank] > 7000) trips[c.rank] = null; });
+      const best = cs.filter((c) => c.connected && trips[c.rank] != null).sort((a, b) => trips[a.rank] - trips[b.rank])[0];
+      if (best && best !== relay && (!relay || trips[relay.rank] == null || trips[best.rank] < trips[relay.rank] * 0.75)) relay = best;
+    }
+    setInterval(() => { if (!dead && !isDirect() && !document.hidden) cs.forEach((c) => up(c, { t: 'echo', at: now() })); }, 2000);
     let first = true;
     const cs = clients((c) => c.subscribe(root + 'down/' + id, (err) => { if (!err && !isDirect()) { up(c, hello(first)); first = false; } }));
     cs.forEach((c) => c.on('message', (t, d) => receive(parse(d), c)));
@@ -141,7 +169,7 @@
       get gap() { return isDirect() ? 15 : relay ? relay.gap : 30; },
       send(m, loose) {
         if (dead) return;
-        if (isDirect()) (loose && u && u.open ? u : r).send(m); else if (relay) up(relay, m);
+        if (isDirect()) { if (loose && u && u.open) u.send({ ...m, s: ++seq }); else r.send(m); } else if (relay) up(relay, m);
       },
       hello() { if (isDirect()) r.send(hello(true)); else cs.forEach((c) => up(c, hello(true))); },
     };
@@ -149,5 +177,5 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) api.hello(); });
     return api;
   }
-  window.SwingNet = { host, pad, letters, clients, publish, prefix: PREFIX, test: q.has('relay') ? '&relay=' + encodeURIComponent(testRelay) + '&peer=' + encodeURIComponent(testPeer || 'off') : '' };
+  window.SwingNet = { host, pad, letters, clients, publish, prefix: PREFIX, peerOptions: PEER, typical, test: q.has('relay') ? '&relay=' + encodeURIComponent(testRelay) + '&peer=' + encodeURIComponent(testPeer || 'off') : '' };
 })();

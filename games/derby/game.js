@@ -45,8 +45,8 @@ function tell(s) {
 const tellAll = () => slots().forEach(tell);
 function doSwing(power, lift, age) {
   if (phase !== 'pitch' || swung) return;
-  const side = window.parent.HUB.lefty(cur().s) ? -1 : 1, inside = -spot.x * side;          // a right-hander stands on the left
-  const err = t - age / 1000 - 0.05 - (T - inside * 0.05);                  // negative is early
+  const side = window.parent.HUB.lefty(cur().s) ? -1 : 1, late = window.parent.HUB.delay(cur().s), inside = -spot.x * side;          // a right-hander stands on the left
+  const err = t - late - age / 1000 - 0.05 - (T - inside * 0.05);                  // negative is early
   if (err < -0.45) return;                                                    // still settling into the stance
   swung = { err, power: clamp(power, 0, 1), lift: clamp(lift, -60, 70) }; sound('whoosh', 0.9);
   if (Math.abs(err) > HALF) { note = err < 0 ? 'Too early' : 'Too late'; return; }
@@ -85,7 +85,7 @@ canvas((dt, v) => {
   if (phase !== 'setup' && phase !== 'over') {
     t += dt;
     if (phase === 'ready' && t >= 0) { waited += dt; if (!pitcher() ? t > 0.3 + (pitch % 3) * 0.35 : waited > 20) auto(); }
-    else if (phase === 'pitch') { const k = t / T; ball = { x: 0.25 + (spot.x * ZW - 0.25) * k, y: 1.95 + (ZY + spot.y * ZH - 1.95) * k + Math.sin(Math.min(1, k) * Math.PI) * 0.25, z: 18 - (18 - PLATE) * k }; if (k >= 1) { crossed = crossed || { ...spot }; ball.z = Math.max(-1.5, ball.z); } if (t > T + 0.45) { flash(note || 'Strike', swung ? 'Swing as the ball reaches the box' : 'No swing', 1.4, '#ff7a5c'); sound('bad'); phase = 'result'; t = 0.4; ball = null; tellAll(); } }
+    else if (phase === 'pitch') { const k = t / T; ball = { x: 0.25 + (spot.x * ZW - 0.25) * k, y: 1.95 + (ZY + spot.y * ZH - 1.95) * k + Math.sin(Math.min(1, k) * Math.PI) * 0.25, z: 18 - (18 - PLATE) * k }; if (k >= 1) { crossed = crossed || { ...spot }; ball.z = Math.max(-1.5, ball.z); } if (t > T + 0.45 + window.parent.HUB.delay(cur().s)) { flash(note || 'Strike', swung ? 'Swing as the ball reaches the box' : 'No swing', 1.4, '#ff7a5c'); sound('bad'); phase = 'result'; t = 0.4; ball = null; tellAll(); } }
     else if (phase === 'fly') { const k = clamp(t / hit.hang, 0, 1); ball = { x: hit.x * k, y: (1 - k) + 4 * hit.peak * k * (1 - k), z: hit.z * k }; if (k >= 1) landed(); }
     else if (phase === 'result' && t > 2) next();
   }

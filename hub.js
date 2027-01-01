@@ -49,7 +49,8 @@
     $('lanes').replaceChildren(...[0, 1, 2, 3].map((i) => {
       const s = net && net.seats[i], on = !!(s && s.on), row = el('div', 'lane' + (on ? ' on' : ''));
       row.style.setProperty('--c', COL[i]);
-      row.append(el('span', 'num', i + 1), el('b', '', s ? s.name + (on ? '' : ' (away)') : 'Open lane'));
+      const slow = on && s.rtt > 150 ? ` · slow link, ${Math.round(s.rtt)} ms` : '';
+      row.append(el('span', 'num', i + 1), el('b', '', s ? s.name + (on ? slow : ' (away)') : 'Open lane'));
       if (wins[i]) row.append(el('span', 'wins', wins[i] + (wins[i] === 1 ? ' win' : ' wins')));
       row.append(el('span', 'dot')); return row;
     }));
@@ -94,6 +95,13 @@
   window.HUB = {
     color: (slot) => COL[run ? run.slots[slot] ?? slot : slot],
     name: (slot) => { const s = run && net && net.seats[run.slots[slot]]; return s ? s.name : 'Player ' + (slot + 1); },
+    // Extra seconds between this screen showing something and a far-off player's answer arriving. 0 when they are near.
+    delay: (slot) => {
+      const s = run && net && net.seats[run.slots[slot]], trip = ((s && s.rtt) || 0) / 1000;
+      if (!(trip > 0.15)) return 0;
+      const far = mirror.far();                            // if they watch a copy of this screen, the picture is late too
+      return Math.min(1.5, trip / 2 + (far ? far.rtt / 2000 + (far.relayed ? 0.2 : 0.12) : 0));
+    },
     lefty: (slot) => { const s = run && net && net.seats[run.slots[slot]]; return !!(s && s.lefty); },
     attach(api) {
       const mine = run; mine.api = api;
@@ -141,6 +149,8 @@
     },
   });
   setTimeout(() => { if ($('code').textContent[0] === '·') $('qr').textContent = 'No connection. Check the internet, then reload.'; }, 14000);
+
+  setInterval(() => { if (!run) draw(); }, 3000);   // keep the link speeds fresh
 
   // Browsers only allow sound after a click on this screen.
   const heard = () => { $('snd').hidden = true; };

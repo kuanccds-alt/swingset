@@ -72,9 +72,12 @@
           const p = x.getParameters(); if (!x.track || !p.encodings || !p.encodings.length) return;
           p.encodings[0].maxBitrate = 8e6; p.encodings[0].scaleResolutionDownBy = Math.max(1, canvas.width / 1920);
           p.degradationPreference = 'maintain-resolution';          // under load, drop frames before detail
+          if (s.rtt > 150) {                                        // a far-off screen: stay current rather than sharp
+            p.encodings[0].maxBitrate = 2e6; p.encodings[0].scaleResolutionDownBy = Math.max(1, canvas.width / 960); p.degradationPreference = 'balanced';
+          }
           x.setParameters(p).catch(() => {});
         });
-        setTimeout(tune, 300); setTimeout(tune, 2000);
+        setTimeout(tune, 300); setTimeout(tune, 2000); setTimeout(tune, 6000);
       }
     }
 
@@ -86,7 +89,9 @@
         if (!s.conn.open) continue;
         if (s.relayed) {
           if (!relayed) continue;
-          for (const [k, src] of shots) if (src && s.last['pic' + k] !== src) { s.last['pic' + k] = src; s.conn.send({ t: 'pic', k, src }); }
+          // never queue up: while a few messages are still on their way, wait, and send the newest picture after
+          if (s.acked != null && s.sent - s.acked >= 4 && t - s.sentAt < 3000) continue;
+          for (const [k, src] of shots) if (src && s.last['pic' + k] !== src) { s.last['pic' + k] = src; s.sentAt = t; s.conn.send({ t: 'pic', k, src, q: ++s.sent }); }
           if (t - s.whole > 5000) { s.whole = t; s.last = {}; }        // relays may lose a message, so repeat everything now and then
         } else {
           sendVideo(s, snap.video);
@@ -100,7 +105,7 @@
         const size = snap.size.join();
         if (s.last.size !== size) { s.last.size = size; changed = true; }
         msg.size = snap.size;
-        if (changed) s.conn.send(msg);
+        if (changed) { if (s.relayed) { msg.q = ++s.sent; s.sentAt = t; } s.conn.send(msg); }
       }
     }
 
@@ -121,14 +126,19 @@
 
     function add(conn, peer) {
       if (screens.size >= MAX_SCREENS) return conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); });
-      const s = { conn, peer, calls: new Map(), last: {}, heard: performance.now(), relayed: !!conn.relayed, whole: 0 };
+      const s = { conn, peer, calls: new Map(), last: {}, heard: performance.now(), relayed: !!conn.relayed, whole: 0, sent: 0, sentAt: 0, acked: null, rtt: null, trips: [] };
       conn.on('open', () => { screens.add(s); onCount(screens.size); if (!timer) timer = setInterval(tick, 66); });
       conn.on('data', (m) => {
         s.heard = performance.now();
+        if (m && m.t === 'ack' && Number.isFinite(m.q)) s.acked = Math.max(s.acked || 0, m.q);
+        if (m && m.t === 'pong') { const t = performance.now() - m.at; if (t >= 0 && t < 10000) s.rtt = window.SwingNet.typical(s.trips, t); }
         if (m && m.t === 'press' && Number.isFinite(m.x) && Number.isFinite(m.y)) press(m.x, m.y);
       });
       conn.on('close', () => drop(s)); conn.on('error', () => drop(s));
-      const watch = setInterval(() => { if (performance.now() - s.heard > 9000) { clearInterval(watch); drop(s); } }, 2000);
+      const watch = setInterval(() => {
+        if (performance.now() - s.heard > 9000) { clearInterval(watch); return drop(s); }
+        if (screens.has(s) && s.conn.open) s.conn.send({ t: 'ping', at: performance.now() });
+      }, 1000);
     }
 
     // Screens that can only be reached through a relay, dressed up to look like a direct link.
@@ -139,7 +149,9 @@
       Net.clients((c) => c.subscribe(root + 'screen-up')).forEach((c) => c.on('message', (topic, data) => {
         let msg; try { msg = JSON.parse(data.toString()); } catch (e) { return; }
         const { i, m } = msg || {}; if (!/^[a-z0-9]{8,24}$/.test(i || '') || !m) return;
+        if (m.t === 'echo') return Net.publish(c, root + 'screen-down/' + i, { t: 'echo', at: m.at });
         let link = links.get(i);
+        if (link && m.t === 'hi') link.via = c;                  // the screen says hello on its quickest relay
         if (!link) {
           if (m.t !== 'hi') return;
           const on = {};
@@ -152,7 +164,9 @@
         link.emit('data', m);
       }));
     }
-    return { add, relay };
+    // The slowest of the far-off screens, if there is one.
+    const far = () => [...screens].filter((s) => s.rtt > 150).sort((a, b) => b.rtt - a.rtt)[0] || null;
+    return { add, relay, far };
   }
 
   // ---------------- an extra screen ----------------
@@ -197,8 +211,6 @@
 
   function screen(code) {
     const q = new URLSearchParams(location.search), testPeer = q.get('peer');
-    const PEER = testPeer && testPeer !== 'off'
-      ? { host: testPeer.split(':')[0], port: +testPeer.split(':')[1], path: '/', secure: false, config: { iceServers: [] } } : {};
     const HOST = 'swingset-v1-' + code;
     document.body.replaceChildren();
     document.body.style.cssText = 'margin:0;overflow:hidden;background:#000';
@@ -270,7 +282,7 @@
       tried = performance.now();
       if (peer) peer.destroy();
       videos.clear(); conn = null;
-      const me = (peer = new window.Peer(PEER));
+      const me = (peer = new window.Peer(window.SwingNet.peerOptions));
       me.on('error', () => {});
       me.on('call', (call) => {
         const k = +call.metadata.k;
@@ -296,9 +308,16 @@
     function tell(m) { if (direct()) conn.send(m); else if (via) up(via, m); }
     function take(m) {
       if (!m) return;
-      if (m.t === 'full') { isFull = true; say('This room already has as many screens as it can show.'); }
+      if (m.q) tell({ t: 'ack', q: m.q });
+      if (m.t === 'ping') tell({ t: 'pong', at: m.at });
+      else if (m.t === 'full') { isFull = true; say('This room already has as many screens as it can show.'); }
       else if (m.t === 'snap') show(m);
       else if (m.t === 'pic' && /^data:image\/jpeg;base64,/.test(m.src)) { const i = new Image(); i.onload = () => pics.set(m.k, i); i.src = m.src; heard = performance.now(); }
+    }
+    const trips = new Map();
+    function echoed(c, trip) {
+      trips.set(c, trips.has(c) ? trips.get(c) * 0.6 + trip * 0.4 : trip);
+      if (!via || !trips.has(via) || trips.get(c) < trips.get(via) * 0.75) via = c;
     }
     function useRelays() {
       if (relays) return;
@@ -306,7 +325,9 @@
       relays.forEach((c) => c.on('message', (topic, data) => {
         if (direct()) return;
         let m; try { m = JSON.parse(data.toString()); } catch (e) { return; }
-        via = c; take(m);
+        if (m.t === 'echo') return echoed(c, performance.now() - m.at);
+        if (!via) via = c;
+        take(m);
       }));
     }
     function dropRelays() {
@@ -322,7 +343,7 @@
       if (peer) peer.destroy();
       videos.clear(); conn = null;
       if (!window.Peer || testPeer === 'off') return;
-      const me = (peer = new window.Peer(PEER));
+      const me = (peer = new window.Peer(window.SwingNet.peerOptions));
       me.on('error', () => {});
       me.on('call', (call) => {
         const k = +call.metadata.k;
@@ -352,6 +373,7 @@
         return conn.send({ t: 'hi' });
       }
       if (t - born > 3500) useRelays();
+      if (relays) relays.forEach((c) => up(c, { t: 'echo', at: t }));
       if (via) up(via, { t: 'hi' }); else if (relays) relays.forEach((c) => up(c, { t: 'hi' }));
       if (isFull) return;
       if (t - born > 10000 && (!heard || t - heard > 12000)) {

@@ -19,6 +19,7 @@ export class Game {
     this.p = [newPlayer(), newPlayer()];
     this.time = 0; this.score = [0, 0]; this.phase = 'lobby'; this.first = 0; this.server = 0; this.wait = 0; this.rally = 0;
     this.ball = { p: [0, H + 0.4, 0], v: [0,0,0], g: G, spin: 0, live: false };
+    this.hist = []; this.pending = null;       // for a far-off player: where the ball has been, and a point not yet given
   }
   start(ai = [false, false]) {
     this.p.forEach((p, i) => { p.ai = ai[i]; p.swing = null; });
@@ -26,7 +27,7 @@ export class Game {
     this.setupServe();
   }
   setupServe() {
-    this.phase = 'serve'; this.wait = 0.7; this.rally = 0; this.ball.live = false; this.ball.spin = 0; this.ball.g = G;
+    this.phase = 'serve'; this.wait = 0.7; this.rally = 0; this.hist = []; this.pending = null; this.ball.live = false; this.ball.spin = 0; this.ball.g = G;
     this.p.forEach(p => { p.swing = null; p.tta = null; p.locked = false; });
     this.emit('serve', { player: this.server });
   }
@@ -67,7 +68,12 @@ export class Game {
       return;
     }
     this.fly(h);
-    if (this.phase === 'rally') this.tryHit();
+    if (this.phase === 'rally') {
+      const b = this.ball; this.hist.push({ t: this.time, p: [...b.p], v: [...b.v], g: b.g, bounces: b.bounces, serving: !!b.serveTo });
+      while (this.hist.length && this.time - this.hist[0].t > 2) this.hist.shift();
+      this.tryHit();
+    }
+    if (this.phase === 'rally' && this.pending && this.time >= this.pending.t) { const { winner, why } = this.pending; this.pending = null; this.point(winner, why, true); }
     if (this.phase === 'point' && this.wait <= 0) {
       const [a, c] = this.score;
       if (Math.max(a, c) >= 11 && Math.abs(a - c) >= 2) {
@@ -108,7 +114,14 @@ export class Game {
     const b = this.ball;
     if (b.bounces) this.point(b.by, 'missed'); else this.point(1 - b.by, b.net ? 'net' : 'out');
   }
-  point(winner, why) {
+  point(winner, why, sure) {
+    // A far-off receiver's swing is still on its way, so wait for it before calling a miss.
+    const p = this.p[1 - winner];
+    if (!sure && why === 'missed' && p.delay && !p.ai && !p.locked && 1 - winner !== this.ball.by) {
+      if (!this.pending) this.pending = { t: this.time + p.delay + 0.15, winner, why };
+      return;
+    }
+    if (this.pending && !sure) return;
     this.score[winner]++; this.phase = 'point'; this.wait = 1.7;
     this.emit('point', { winner, why, rally: this.rally, score: [...this.score] });
   }
@@ -121,6 +134,7 @@ export class Game {
   }
   tryHit() {
     const i = 1 - this.ball.by, p = this.p[i], tta = this.arrival(i);
+    if (p.delay && !p.ai) return this.lateHit(i);
     if (tta == null) return;
     if (p.ai) {
       if (this.ball.bounces && tta < 0.01 && !this.ball.judged) {
@@ -148,6 +162,30 @@ export class Game {
     p.swing.gap = gap;
     const off = tta + p.lag + (this.time - p.swing.t);       // what the player meant, before sensor and radio delay
     const mid = 0.09;
+    this.hit(i, p.swing, clamp(1 - Math.abs(off - mid) / 0.3, 0, 1), off - mid);
+    p.swing = null;
+  }
+  // The same judgement for a far-off player, made against the ball as it was on their screen when they swung.
+  lateHit(i) {
+    const p = this.p[i], b = this.ball, s = i ? -1 : 1;
+    if (p.locked || !p.swing || b.net || !this.hist.length) return;
+    const seen = p.swing.t - p.delay, tta = (h) => (!h.serving && h.v[2]*s > 0.1 ? (PLANE - h.p[2]*s) / (h.v[2]*s) : 9);
+    let k = this.hist.length - 1; while (k > 0 && this.hist[k].t > seen) k--;
+    const squeeze = Math.max(0.45, 1 - b.power*0.18 - Math.max(0, this.rally - 6)*0.02);
+    const early = (this.pro ? 0.24 : 0.34) * squeeze, late = (this.pro ? -0.14 : -0.2) * squeeze;
+    const miss = why => { p.swing = null; p.locked = true; this.emit('whiff', { player: i, why }); };
+    const when = tta(this.hist[k]);
+    if (when > early + 0.1) return miss('early');
+    if (when < late) return miss('late');
+    // the moment the ball met their bat, which by now is usually in the past
+    const h = this.hist.slice(k).find((h) => h.bounces && (tta(h) <= 0.015 || (h.v[1] < 0 && h.p[1] < H + 0.07)));
+    if (!h) return;
+    const gap = h.p[0]*s - p.swing.batX;
+    if (Math.abs(gap) > (this.pro ? 0.17 : 0.25)) return miss('reach');
+    Object.assign(b, { p: [...h.p], v: [...h.v], g: h.g, bounces: h.bounces });
+    p.swing.gap = gap;
+    const off = when + 0.04, mid = 0.09;
+    this.pending = null; this.hist = [];
     this.hit(i, p.swing, clamp(1 - Math.abs(off - mid) / 0.3, 0, 1), off - mid);
     p.swing = null;
   }

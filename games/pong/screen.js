@@ -199,7 +199,7 @@ hostLink(id, {
     return {
       data(m) {
         if (m.t === 'm') {
-          if (!game.p[i].ai || mode === 'lobby') { game.p[i].ai = false; game.input(i, m.q, m.v, lags[i]); }
+          if (!game.p[i].ai || mode === 'lobby') { game.p[i].ai = false; const far = parent.HUB.delay(i); game.p[i].delay = far; game.input(i, m.q, m.v, far ? 0.04 : lags[i]); }
         } else if (m.t === 'aim') {
           if (!ready[i]) play('ready');
           ready[i] = true; seats(); tellPhones();

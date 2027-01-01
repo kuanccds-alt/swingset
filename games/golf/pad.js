@@ -1,7 +1,7 @@
 import { $, onSample, onMessage, send, live, buzz, say, card, sensor, swipe, touch, shell, sound } from '../../shared/padkit.js';
 import { GolfSwing, Mirror, SetUp } from '../../shared/swing.js';
 let st = null, swing = null, setup = null;
-const mirror = new Mirror();
+let mirror = new Mirror();   // started afresh each turn: waving the phone about while waiting must not set the direction
 const side = shell.lefty ? 'right' : 'left';
 function draw() {
   if (!st) return;
@@ -15,7 +15,7 @@ function draw() {
   else { say(st.dist + ' to go', `Stand side-on with the big screen on your ${side}. Tap, point the top of the phone at the floor, wait for the buzz, then swing back and through.`); $('main').textContent = 'Set club down'; }
 }
 onMessage((m) => {
-  if (m.t === 'state') { const turn = !st || st.phase !== m.phase; st = m; if (m.phase !== 'aim') { setup = null; if (!swing || swing.state !== 'through') swing = null; } else if (turn) { swing = setup = null; $('card').hidden = true; buzz([40, 40, 40]); } draw(); }
+  if (m.t === 'state') { const turn = !st || st.phase !== m.phase; st = m; if (m.phase !== 'aim') { setup = null; if (!swing || swing.state !== 'through') swing = null; } else if (turn) { swing = setup = null; mirror = new Mirror(); $('card').hidden = true; buzz([40, 40, 40]); } draw(); }
   if (m.t === 'form') card(m.rows, m.tip);
   if (m.t === 'buzz') buzz(m.p, '#ffc21a');
 });
@@ -23,7 +23,7 @@ $('main').onclick = () => {
   if (!st) return; if (st.phase === 'setup' || st.phase === 'over') return send({ t: 'start' });
   if (st.phase !== 'aim' || touch) return;
   if (swing || setup) { swing = setup = null; send({ t: 'unset' }); }
-  else if (sensor.q) setup = new SetUp(0.45);
+  else if (sensor.q) { setup = new SetUp(0.45); mirror = new Mirror(); }
   draw();
 };
 onSample((q, t) => {
