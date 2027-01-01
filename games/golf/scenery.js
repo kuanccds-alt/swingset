@@ -40,8 +40,9 @@ export function groundMaterial(map, mask, x0, d0, w, l) {
       float grit = texture2D(uSand, vAt.xz * 0.45).r;
       float g = 1.0 + (fine - 0.5) * 0.75 + (wide - 0.5) * 0.35;
       g += kind.b * ((clump - 0.5) * 1.3);
+      g += (texture2D(uClumps, vAt.xz * 0.045).r - 0.5) * 0.55;       // patches that still show far away
       g = mix(g, 1.0 + (fine - 0.5) * 0.28, kind.g);            // greens are cut short and smooth
-      g = mix(g, 1.0 + (grit - 0.5) * 0.85, kind.r);
+      g = mix(g, 1.0 + (grit - 0.5) * 1.1 + (texture2D(uSand, vAt.xz * 0.11).r - 0.5) * 0.55, kind.r);
       float cloud = texture2D(uClumps, vAt.xz * 0.006 + vec2(uTime * 0.008, uTime * 0.003)).r;
       diffuseColor.rgb *= g * (1.0 + (cloud - 0.5) * 0.45);      // cloud shadows drifting over`);
   };

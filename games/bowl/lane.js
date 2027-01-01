@@ -63,7 +63,11 @@ export async function makeLane() {
 }
 // A judged delivery becomes a ball. Speeds are real: arm speed times arm length plus a walking approach.
 export function throwFrom(r, { sens, x, aim }) {
-  const w = r.speed * Math.PI / 180, late = Math.max(0, r.angle - 28), early = Math.max(0, -8 - r.angle), side = Math.sign(r.roll) * Math.max(0, Math.abs(r.roll) - 55) * Math.PI / 180;
+  const w = r.speed * Math.PI / 180, late = Math.max(0, r.angle - 28), early = Math.max(0, -8 - r.angle);
+  // A lane is narrow, so the arm steers gently: the first few degrees count as straight, and even a wild swing stays near the lane.
+  const steer = Math.sign(r.path) * Math.min(1.7, Math.max(0, Math.abs(r.path) - 5) * 0.055 * (sens / 0.6));
+  // Curve comes from turning the wrist on the way through: nothing for a small wobble, more the further you twist.
+  const tw = r.twist || 0, side = Math.sign(tw) * Math.min(16, Math.max(0, Math.abs(tw) - 18) * 0.25);
   const speed = Math.min(12.5, w * 0.76 + 1.5) * (1 - Math.min(0.45, late * 0.012 + early * 0.012));
-  return { x, speed: Math.max(2.2, speed), heading: (aim + r.path * 0.42 * sens) * Math.PI / 180, side: Math.max(-34, Math.min(34, side * 5.5)), loft: Math.min(2.4, late * 0.055) };
+  return { x, speed: Math.max(2.2, speed), heading: (aim + steer) * Math.PI / 180, side, loft: Math.min(2.4, late * 0.055) };
 }

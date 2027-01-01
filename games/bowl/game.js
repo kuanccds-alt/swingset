@@ -70,10 +70,10 @@ function tell(s) { const me = cur && cur.s === s; link.send(s, { t: 'state', pha
 const tellAll = () => slots().forEach(tell);
 const num = (v, a, b, d = 0) => (Number.isFinite(+v) ? clamp(+v, a, b) : d);
 function bowl(m) {
-  const r = { speed: num(m.speed, 0, 1500), angle: num(m.angle, -90, 170), back: num(m.back, 0, 200), path: num(m.path, -60, 60), roll: num(m.roll, -1500, 1500), wobble: num(m.wobble, 0, 90) }, f = bowlForm(r), go = throwFrom(r, { sens: opt.strict, x: cur.x, aim: cur.aim });
+  const r = { speed: num(m.speed, 0, 1500), angle: num(m.angle, -90, 170), back: num(m.back, 0, 200), path: num(m.path, -60, 60), roll: num(m.roll, -1500, 1500), twist: num(m.twist, -180, 180), wobble: num(m.wobble, 0, 90) }, f = bowlForm(r), go = throwFrom(r, { sens: opt.strict, x: cur.x, aim: cur.aim });
   lane.roll(go); phase = 'roll'; t = 0; acc = 0; heard = 0; held = false; sound(go.loft > 0.5 ? 'drop' : 'land'); if (go.loft > 0.5) sound('drop');
   const mph = go.speed * 2.237, hook = Math.abs(go.side) < 2 ? 'none' : `${Math.round(Math.abs(go.side) * 9.55)} rpm ${go.side > 0 ? 'left' : 'right'}`, tip = bowlTip(r, f);
-  const rows = [['Release', f.release, r.angle < -4 ? 'early' : r.angle > 26 ? 'late' : 'clean'], ['Line', f.line, Math.abs(r.path) < 2 ? 'straight' : `${Math.abs(r.path).toFixed(0)}° ${r.path > 0 ? 'right' : 'left'}`], ['Arm swing', f.swing, r.wobble < 10 ? 'straight' : 'wandering'], ['Backswing', f.back, Math.round(r.back) + '°'], ['Hook', 1, hook]];
+  const rows = [['Release', f.release, r.angle < -4 ? 'early' : r.angle > 26 ? 'late' : 'clean'], ['Line', f.line, Math.abs(r.path) <= 5 ? 'straight' : `${Math.abs(r.path).toFixed(0)}° ${r.path > 0 ? 'right' : 'left'}`], ['Arm swing', f.swing, r.wobble < 10 ? 'straight' : 'wandering'], ['Backswing', f.back, Math.round(r.back) + '°'], ['Hook', 1, hook]];
   formCard(`${Math.round(f.total * 100)}% form`, rows, tip, color(cur.s)); link.send(cur.s, { t: 'form', rows, tip }); $('speed').hidden = false; $('speed').replaceChildren(el('b', '', mph.toFixed(1)), 'mph'); tellAll();
 }
 function scored() {

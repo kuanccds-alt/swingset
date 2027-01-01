@@ -2,15 +2,16 @@ import { $, onSample, onMessage, send, live, buzz, say, card, sensor, swipe, hol
 import { BowlSwing, Mirror, SetUp } from '../../shared/swing.js';
 let st = null, swing = null, setup = null, thumb = false;
 const mirror = new Mirror();
+let base = null;      // which way is straight for this hand, taken from the first throw and kept
 try { thumb = localStorage.getItem('ss-thumb') === '1'; } catch (e) {}
 function draw() {
   if (!st) return; const aim = st.phase === 'aim', menu = st.phase === 'setup' || st.phase === 'over'; $('moves').hidden = !aim; $('main').disabled = !aim && !menu; $('mode').hidden = !aim || touch || !!swing || !!setup;
-  if (menu) { say(st.title, 'Hold the phone in your bowling hand. Any way round is fine.'); $('main').textContent = st.phase === 'over' ? 'Bowl again' : 'Bowl'; return; }
+  if (menu) { base = null; say(st.title, 'Hold the phone in your bowling hand. Any way round is fine.'); $('main').textContent = st.phase === 'over' ? 'Bowl again' : 'Bowl'; return; }
   if (!aim) { say(st.phase === 'roll' ? 'Rolling' : st.phase === 'show' ? 'Pins down' : st.who + ' is up', st.phase === 'wait' ? 'You are next.' : ''); $('main').textContent = 'Wait'; return; }
   $('mode').textContent = thumb ? 'Release: my thumb' : 'Release: automatic';
   if (touch) { say(`${st.left} standing`, 'Swipe up on the button to roll. Faster is harder. Keep it straight.'); $('main').textContent = 'Swipe up'; return; }
   if (setup) { say('Arm down', 'Let your arm hang, top of the phone towards the floor, and hold still. It buzzes when you can swing.'); $('main').textContent = 'Wait for buzz'; return; }
-  say(swing ? 'Swing' : `${st.left} standing`, swing ? (thumb ? 'Back, then through. Lift your thumb as your hand passes your leg.' : 'Swing back, then through, underhand. The ball leaves your hand by itself.')
+  say(swing ? 'Swing' : `${st.left} standing`, swing ? (thumb ? 'Back, then through. Lift your thumb as your hand passes your leg.' : 'Swing back, then through, underhand. Twist your wrist on the way through to curve it.')
     : `${thumb ? 'Hold the button' : 'Tap the button'}, let your arm hang, wait for the buzz, then swing back and through underhand.`);
   $('main').textContent = swing ? (thumb ? 'Lift to release' : 'Swing now') : (thumb ? 'Hold to grip' : 'Tap, then swing');
 }
@@ -21,7 +22,13 @@ onMessage((m) => {
 function roll(r) {
   swing = setup = null; draw();
   if (!r || !r.ok) { send({ t: 'drop' }); say('Try again', r ? r.why : 'Swing back first, then forward.'); buzz([30, 60, 30], '#ff7a5c'); return; }
-  buzz(60); sound('land'); const m = { t: 'throw' }; for (const k of ['speed', 'angle', 'back', 'path', 'roll', 'wobble']) m[k] = Math.round(r[k] * 10) / 10; send(m);
+  const turn = (a) => ((a + 540) % 360) - 180;
+  if (r.head !== null) {
+    if (base === null || Math.abs(turn(r.grip - base)) > 35) base = r.grip;       // first throw, or the phone is held differently now
+    r.path = turn(r.head - base); base = turn(base + turn(r.grip - base) * 0.15);
+  }
+  r.path = Math.max(-60, Math.min(60, r.path));
+  buzz(60); sound('land'); const m = { t: 'throw' }; for (const k of ['speed', 'angle', 'back', 'path', 'roll', 'twist', 'wobble']) m[k] = Math.round(r[k] * 10) / 10; send(m);
 }
 hold($('main'), () => {
   if (!st || st.phase !== 'aim' || touch || !sensor.q || swing) return;
@@ -42,4 +49,4 @@ onSample((q, t) => {
 });
 $('mode').onclick = () => { thumb = !thumb; try { localStorage.setItem('ss-thumb', thumb ? '1' : '0'); } catch (e) {} swing = null; draw(); };
 document.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => send({ t: b.dataset.m, d: +b.dataset.d })));
-if (touch) swipe($('main'), ({ speed, dx }) => { if (st && st.phase === 'aim') send({ t: 'throw', speed: Math.min(620, speed * 170), angle: 10, back: 70, path: dx * 18, roll: 0, wobble: 0 }); });
+if (touch) swipe($('main'), ({ speed, dx }) => { if (st && st.phase === 'aim') send({ t: 'throw', speed: Math.min(620, speed * 170), angle: 10, back: 70, path: dx * 30, roll: 0, wobble: 0 }); });
