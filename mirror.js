@@ -346,7 +346,11 @@
     setInterval(() => {
       const t = performance.now();
       // a still menu sends nothing, so only a closed link counts as lost
-      if (direct()) return conn.send({ t: 'hi' });
+      if (direct()) {
+        // linked but sent nothing: the first screen is still running the page from before this feature
+        if (!top && !isFull && t - heard > 6000) say(`Found room ${code}, but its screen is running an old copy of the game. Reload the first screen.`);
+        return conn.send({ t: 'hi' });
+      }
       if (t - born > 3500) useRelays();
       if (via) up(via, { t: 'hi' }); else if (relays) relays.forEach((c) => up(c, { t: 'hi' }));
       if (isFull) return;
