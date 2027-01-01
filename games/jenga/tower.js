@@ -43,7 +43,7 @@ export class Tower {
   }
   emit(type, more = {}) { this.events.push({ type, ...more }); }
   drain() { return this.events.splice(0); }
-  begin() { this.taken = null; this.settled = 0; this.start = this.blocks.map((b) => b.body.translation().y); }
+  begin() { this.taken = null; this.settled = 0; this.start = this.blocks.map((b) => b.body.translation().y); this.blocks.forEach((b) => (b.lost = this.outside(b))); }   // blocks already on the table stay out of the count
   busy(b) { return b === this.held?.b || b === this.placing?.b; }
   // Where a block held over the top belongs: square on, across the layer under it, in the nearest empty place.
   spot(b) {
@@ -159,9 +159,10 @@ export class Tower {
   judge(dt) {
     if (this.fallen) return;
     let dropped = 0;
-    for (const b of this.blocks) if (!this.busy(b) && b !== this.taken && (this.start[b.id] - b.body.translation().y > 0.8 || this.outside(b))) dropped++;
-    if (dropped >= 2 || (dropped === 1 && this.taken && this.outside(this.taken))) { this.fallen = true; this.held = null; this.placing = null; this.emit('fall'); return; }
-    if (!this.taken) { this.taken = this.blocks.find((b) => this.outside(b)) || null; if (this.taken) this.emit('out'); return; }
+    for (const b of this.blocks) if (!this.busy(b) && !b.lost && b !== this.taken && (this.start[b.id] - b.body.translation().y > 0.8 || this.outside(b))) dropped++;
+    // A knocked-out block or two is not a fall: the tower has come down when several blocks have gone with it.
+    if (dropped >= 3) { this.fallen = true; this.held = null; this.placing = null; this.emit('fall'); return; }
+    if (!this.taken) { this.taken = this.blocks.find((b) => !b.lost && this.outside(b)) || null; if (this.taken) this.emit('out'); return; }
     // done when the block you took is back on top, let go, and everything is still
     const t = this.taken, p = t.body.translation();
     const onTop = !this.busy(t) && !this.outside(t) && p.y > this.start.reduce((a, y, i) => (i === t.id ? a : Math.max(a, y)), 0) - H * 0.7;

@@ -11,7 +11,8 @@ export const CLUBS = [
   { id: 'SW', name: 'Sand wedge', v: 31, smash: 1.08, launch: 31, spin: 9800, loft: 47 },
   { id: 'P', name: 'Putter', putter: true },
 ];
-const SURF = { green: { e: 0.34, keep: 0.72, roll: 0.62 }, fringe: { e: 0.36, keep: 0.68, roll: 1.5 }, tee: { e: 0.4, keep: 0.72, roll: 1.6 }, fairway: { e: 0.4, keep: 0.72, roll: 1.7 }, rough: { e: 0.2, keep: 0.5, roll: 4.5 }, bunker: { e: 0.04, keep: 0.15, roll: 14 } };
+const SURF = { green: { e: 0.34, keep: 0.6, roll: 0.75 }, fringe: { e: 0.34, keep: 0.52, roll: 3 }, tee: { e: 0.36, keep: 0.55, roll: 3.6 }, fairway: { e: 0.36, keep: 0.55, roll: 3.8 }, rough: { e: 0.18, keep: 0.35, roll: 10 }, bunker: { e: 0.04, keep: 0.15, roll: 14 } };
+const HOLE = { catch: 0.16, pull: 0.65 };        // metres: a ball this close drops; one a little further off curls in
 export class Ball {
   constructor(world) { this.w = world; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.moving = false; }
   launch({ speed, heading, launch, spin, tilt }) {
@@ -38,6 +39,8 @@ export class Ball {
     const p = this.p, v = this.v, kind = this.w.surface(p[0], -p[2]); p[1] = 0;
     if (this.carry === null) this.carry = Math.hypot(p[0] - this.from[0], p[2] - this.from[2]);
     if (kind === 'water') { this.moving = false; return on('water'); }
+    // dropping straight on the hole goes in
+    const cup = this.w.cup; if (Math.hypot(p[0] - cup[0], p[2] + cup[1]) < 0.35 && -v[1] < 14) { this.moving = false; p[0] = cup[0]; p[2] = -cup[1]; return on('cup'); }
     const f = SURF[kind], h = Math.hypot(v[0], v[2]) || 1e-6, drop = -v[1];
     on('land', { kind, drop });
     // steep, spinning shots bite; shallow ones run on
@@ -49,11 +52,13 @@ export class Ball {
     const p = this.p, v = this.v, kind = this.w.surface(p[0], -p[2]); if (kind === 'water') { this.moving = false; return on('water'); }
     const s = Math.hypot(v[0], v[2]), f = SURF[kind].roll, sl = kind === 'green' ? this.w.slope : [0, 0];
     const gx = sl[0] * G * 5 / 7, gz = -sl[1] * G * 5 / 7;
-    if (s < 0.05 && Math.hypot(gx, gz) < f) { this.moving = false; return on('stop'); }
-    v[0] += (-v[0] / (s || 1) * f + gx) * dt; v[2] += (-v[2] / (s || 1) * f + gz) * dt;
+    const c = this.w.cup, ux = c[0] - p[0], uz = -c[1] - p[2], near = Math.hypot(ux, uz) || 1e-6, curl = near < HOLE.pull && s < 2.8;
+    if (s < 0.05 && Math.hypot(gx, gz) < f && !curl) { this.moving = false; return on('stop'); }
+    v[0] += (-v[0] / (s || 1) * Math.min(f, s / dt) + gx) * dt; v[2] += (-v[2] / (s || 1) * Math.min(f, s / dt) + gz) * dt;
+    // close to the hole the ground dishes towards it, so a near miss curls round and rolls in
+    if (curl) { const k = 2.6 + f; v[0] += ux / near * k * dt; v[2] += uz / near * k * dt; v[0] *= 1 - 2.2 * dt; v[2] *= 1 - 2.2 * dt; }
     p[0] += v[0] * dt; p[2] += v[2] * dt; this.dry = p.slice();
-    const c = this.w.cup, dx = p[0] - c[0], dz = p[2] + c[1];
-    if (dx * dx + dz * dz < 0.0095 && s < 2.1) { this.moving = false; p[0] = c[0]; p[2] = -c[1]; return on('cup'); }
+    if (Math.hypot(p[0] - c[0], p[2] + c[1]) < HOLE.catch && s < 2.6) { this.moving = false; p[0] = c[0]; p[2] = -c[1]; return on('cup'); }
   }
 }
 // Turns a judged swing into a launch. `forgive` scales how much face and path errors count.

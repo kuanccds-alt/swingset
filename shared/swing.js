@@ -218,12 +218,22 @@ export class BowlSwing {
     let wobble = 0; for (const s of L.slice(Math.max(0, i - 25), i + 1)) wobble = Math.max(wobble, Math.abs(s.off));
     const path = (b.path + c.path) / 2;
     let roll = 0, n = 0; for (const s of L.slice(Math.max(1, i - 4), i + 1)) { roll += s.roll; n++; }
-    return { ok: true, speed, angle: b.th, back: -this.low, path: clamp(path, -60, 60), roll: -roll / n, wobble };   // roll > 0: hand turns anticlockwise from above
+    // How far the wrist turned on the way through, which is what curves the ball.
+    let j = i; while (j > 1 && L[j - 1].th > this.low + 10 && L[j - 1].t > this.tLow) j--;
+    let twist = 0; for (let k = j; k <= i; k++) twist -= L[k].roll * (L[k].t - L[k - 1].t);
+    // Where the arm went, measured against how the phone sat when you stood ready: 'head' is this throw, 'grip' the back swing.
+    const f0 = [this.arc.f0[0], 0, this.arc.f0[2]]; let head = null, grip = null;
+    if (Math.hypot(f0[0], f0[2]) > 0.3) {
+      const ref = unit(f0), right = cross(ref, UP), angle = (v) => Math.atan2(dot(v, right), dot(v, ref)) / D;
+      let h = i; while (h > 0 && b.t - L[h].t < 0.14) h--;
+      head = angle(sub(b.c, L[h].c)); grip = angle(this.arc.t);
+    }
+    return { ok: true, speed, angle: b.th, back: -this.low, path: clamp(path, -60, 60), roll: -roll / n, twist, wobble, head, grip };   // roll, twist > 0: hand turns anticlockwise from above
   }
 }
 export function bowlForm(r) {
   const band = (v, ok, bad) => clamp(1 - (Math.abs(v) - ok) / (bad - ok), 0, 1);
-  const f = { release: band(r.angle - 10, 12, 50), line: band(r.path, 2.5, 20), swing: band(r.wobble, 8, 32), back: clamp((r.back - 15) / 40, 0, 1), power: r.speed / 450 };
+  const f = { release: band(r.angle - 10, 12, 50), line: band(r.path, 6, 35), swing: band(r.wobble, 8, 32), back: clamp((r.back - 15) / 40, 0, 1), power: r.speed / 450 };
   f.total = f.release * 0.35 + f.line * 0.35 + f.swing * 0.15 + f.back * 0.15; return f;
 }
 export function bowlTip(r, f) {

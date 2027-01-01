@@ -57,6 +57,16 @@ export function buildHole(h, n) {
     c.fillStyle = '#7cc258'; c.fillRect(X(-4), Y(5), 8 * sx, 10 * sy);
     for (const b of h.bunkers) { oval(b, 1.2); c.fillStyle = '#5d9a3f'; c.fill(); oval(b, 0.3); c.fillStyle = '#b99a5c'; c.fill(); const sg = c.createRadialGradient(X(b[0]), Y(b[1]), 0, X(b[0]), Y(b[1]), Math.max(b[2], b[3]) * sx); sg.addColorStop(0, '#f6e4ab'); sg.addColorStop(1, '#dcbf78'); oval(b, -0.25); c.fillStyle = sg; c.fill(); }
     oval(h.green, 4); c.fillStyle = '#7cc258'; c.fill(); oval(h.green); c.fillStyle = '#97db70'; c.fill();
+    // texture painted into the ground itself, so it still reads from the tee: blades and tufts on the grass
+    const strokes = Math.min(90000, Math.round(w * hh / 55));
+    for (let i = 0; i < strokes; i++) { const x = rnd() * w, y = rnd() * hh; c.strokeStyle = rnd() < 0.5 ? 'rgba(20,62,14,.30)' : 'rgba(206,232,120,.24)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rnd() * 4 - 2, y - 2 - rnd() * 5); c.stroke(); }
+    // sand: raked rings and grains
+    for (const b of h.bunkers) {
+      c.save(); oval(b, -0.15); c.clip();
+      for (let k = 0.5; k < Math.max(b[2], b[3]); k += 0.8) { c.strokeStyle = 'rgba(140,105,50,.55)'; c.lineWidth = 0.25 * sx; c.beginPath(); c.ellipse(X(b[0] + b[2] * 0.25), Y(b[1]), k * sx, k * 0.8 * sy, 0, 0, 7); c.stroke(); c.strokeStyle = 'rgba(255,246,205,.7)'; c.beginPath(); c.ellipse(X(b[0] + b[2] * 0.25), Y(b[1]) + 0.25 * sy, k * sx, k * 0.8 * sy, 0, 0, 7); c.stroke(); }
+      for (let i = 0; i < 2600; i++) { c.fillStyle = ['rgba(120,90,45,.5)', 'rgba(255,250,220,.7)', 'rgba(185,150,85,.6)'][i % 3]; c.fillRect(X(b[0] + (rnd() * 2 - 1) * b[2]), Y(b[1] + (rnd() * 2 - 1) * b[3]), 1 + rnd() * 2, 1 + rnd() * 2); }
+      c.restore();
+    }
     for (const wt of h.water) { oval(wt, 2.6); c.fillStyle = '#8a7448'; c.fill(); oval(wt, 0.6); c.fillStyle = '#5c5134'; c.fill(); oval(wt, -0.5); c.fillStyle = '#1d4a4c'; c.fill(); }
   };
   const tex = canvasTexture(Math.round(W * pxm), Math.round(L * pxm), paint);
@@ -73,7 +83,8 @@ export function buildHole(h, n) {
   for (let i = 0; i < at.count; i++) at.setZ(i, height(mx + at.getX(i), md + at.getY(i)));
   geo.computeVertexNormals();
   const ground = mesh(geo, skin.material, mx, 0, -md, g, false); ground.rotation.x = -Math.PI / 2;
-  const far = mesh(new THREE.CircleGeometry(1000, 40), '#3a6c30', 0, -2.5, -200, g, false); far.rotation.x = -Math.PI / 2;
+  const meadow = canvasTexture(256, 256, (c) => { c.fillStyle = '#3a6c30'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 3500; i++) { c.fillStyle = ['#2c5524', '#4b8238', '#5c8f3c', '#35632a'][i % 4]; c.beginPath(); c.ellipse(rnd() * 256, rnd() * 256, 1 + rnd() * 4, 1 + rnd() * 2, rnd() * 3, 0, 7); c.fill(); } }, [90, 90]);
+  const far = mesh(new THREE.CircleGeometry(1000, 40), new THREE.MeshStandardMaterial({ map: meadow, roughness: 1 }), 0, -2.5, -200, g, false); far.rotation.x = -Math.PI / 2;
   for (const w of h.water) { const m = mesh(new THREE.CircleGeometry(1, 72), water(), w[0], -0.38, -w[1], g, false); m.scale.set(w[2] * 1.12, w[3] * 1.12, 1); m.rotation.x = -Math.PI / 2; m.receiveShadow = false; }
   // grass: thick in the rough and round the banks, short tufts on the tee and fairway edges
   const spots = [], tuft = (x, d, s) => { const k = surface(x, d); if (k === 'green' || k === 'bunker' || k === 'water' || k === 'fringe') return; spots.push({ x, d, y: height(x, d), s: k === 'rough' ? s : s * 0.22 }); };
@@ -92,8 +103,9 @@ export function buildHole(h, n) {
   inst(new THREE.IcosahedronGeometry(1, 1), kinds[1], (t) => { dm.position.set(t.x, t.y + t.h * 0.66, -t.d); dm.scale.set(t.r * 0.72, t.h * 0.18, t.r * 0.72); });
   const crown = leaves(trees, rnd); g.add(crown.mesh);
   const sun = light(trees.filter((t) => nearPath(h.path, t.x, t.d) < h.clear + 22), rnd); g.add(sun.group);
-  // hills behind
-  for (let i = 0; i < 16; i++) { const a = -Math.PI * (0.02 + i / 15 * 0.96), m = mesh(new THREE.SphereGeometry(1, 20, 10), new THREE.MeshStandardMaterial({ color: i % 2 ? '#5c8f6a' : '#4c7f5c', roughness: 1 }), Math.cos(a) * 620, -20, Math.sin(a) * 620 - 150, g, false); m.scale.set(170 + rnd() * 90, 45 + rnd() * 60, 90); }
+  // hills behind, dappled with woods
+  const wooded = canvasTexture(256, 256, (c) => { c.fillStyle = '#5c8f6a'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { c.fillStyle = ['#3f6e4d', '#6fa37a', '#4a7c58', '#7fae80'][i % 4]; c.beginPath(); c.arc(rnd() * 256, rnd() * 256, 1.5 + rnd() * 4, 0, 7); c.fill(); } }, [5, 3]);
+  for (let i = 0; i < 16; i++) { const a = -Math.PI * (0.02 + i / 15 * 0.96), m = mesh(new THREE.SphereGeometry(1, 20, 10), new THREE.MeshStandardMaterial({ map: wooded, color: i % 2 ? '#c4e6cc' : '#a8d4b4', roughness: 1 }), Math.cos(a) * 620, -20, Math.sin(a) * 620 - 150, g, false); m.scale.set(170 + rnd() * 90, 45 + rnd() * 60, 90); }
   // flag and cup
   const [cx, cd] = h.cup, hole = mesh(new THREE.CircleGeometry(0.075, 28), new THREE.MeshBasicMaterial({ color: '#0a140a' }), cx, 0.012, -cd, g, false); hole.rotation.x = -Math.PI / 2;
   const rim = mesh(new THREE.RingGeometry(0.075, 0.09, 28), new THREE.MeshBasicMaterial({ color: '#ffffff' }), cx, 0.012, -cd, g, false); rim.rotation.x = -Math.PI / 2;
@@ -109,5 +121,5 @@ export function buildHole(h, n) {
   // the map in the corner reuses the painting
   function drawMap(cv) { const ch = 620, cw = Math.round(ch * W / L); cv.width = cw; cv.height = ch; return { X: (x) => (x - X0) / W * cw, Y: (z) => ch - (-z - D0) / L * ch, img: tex.image, cw, ch }; }
   const tree = (p) => { for (const t of trees) if (p[1] < t.h && p[1] > 0.3 && Math.abs(p[0] - t.x) < t.r && Math.hypot(p[0] - t.x, -p[2] - t.d) < (p[1] < t.h * 0.28 ? 0.4 : t.r * 0.62)) return t; return null; };
-  return { group: g, surface, height, tree, update(t, eye) { clock.value = t; sun.update(t, eye); }, slope: h.slope, cup: h.cup, wind: [h.wind[0], -h.wind[1]], flag, cloth, arrows, drawMap, dispose() { tex.dispose(); maskTex.dispose(); skin.dispose(); crown.tex.dispose(); sun.tex.dispose(); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } };
+  return { group: g, surface, height, tree, update(t, eye) { clock.value = t; sun.update(t, eye); }, slope: h.slope, cup: h.cup, wind: [h.wind[0], -h.wind[1]], flag, cloth, arrows, drawMap, dispose() { tex.dispose(); maskTex.dispose(); skin.dispose(); crown.tex.dispose(); sun.tex.dispose(); meadow.dispose(); wooded.dispose(); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } };
 }
