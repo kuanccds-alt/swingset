@@ -1,5 +1,5 @@
 // Finds the beat in a song the player brings, and puts arrows on it. No DOM. The file never leaves the computer.
-import { arrows, random } from './songs.js';
+import { arrows, random, levelOf } from './songs.js';
 const HOP = 512;
 export function analyse(samples, rate) {
   // how much louder each slice is than the one before: drum hits and new notes stand out
@@ -22,18 +22,17 @@ export function analyse(samples, rate) {
   }
   return { flux, fps, mean, bpm: best.bpm, offset: (best.phase + 0.5) / fps };
 }
+// Arrows on the loudest beats and half-beats, as many a second as the level asks for, and not the same ones every game.
 export function myChart(a, duration, level, seed) {
-  const beat = 60 / a.bpm, times = [], max = Math.min(duration, 210);
-  const gap = level === 'Easy' ? beat * 2 : level === 'Medium' ? beat : beat / 2;
-  const grid = gap < 0.3 ? beat : gap;                              // very fast songs keep to the beat
+  const lv = levelOf(level), beat = 60 / a.bpm, max = Math.min(duration, 210), rnd = random(seed * 53), spots = [];
   const loud = (t) => { let m = 0; const c = Math.round(t * a.fps); for (let i = c - 3; i <= c + 3; i++) m = Math.max(m, a.flux[i] || 0); return m; };
-  for (let t = a.offset; t < max - 0.5; t += grid) {
-    if (t < 2.5) continue;
-    if (loud(t) > a.mean * 1.2) times.push(t);
-    if (level === 'Hard' && grid >= 0.3 && beat >= 0.42 && loud(t - grid / 2) > a.mean * 4 && times[times.length - 1] < t) { times.splice(times.length - 1, 0, t - grid / 2); }
+  for (let k = 0, t = a.offset; t < max - 0.5; t = a.offset + ++k * beat / 2) {
+    const l = loud(t);
+    if (t >= 2.5 && l > a.mean * (k % 2 ? 2.5 : 1.2)) spots.push({ t, key: l * (k % 2 ? 0.4 : 1) * (0.5 + rnd()) });
   }
+  const times = [], want = Math.round(lv.rate * (max - 3));
+  for (const s of spots.sort((x, y) => y.key - x.key)) { if (times.length >= want) break; if (times.every((t) => Math.abs(t - s.t) >= lv.gap - 0.01)) times.push(s.t); }
   times.sort((x, y) => x - y);
-  const skip = random(seed * 53), kept = times.filter(() => skip() > 0.12); times.length = 0; times.push(...kept);    // not the same beats every game
   const d = arrows(times, level, seed, beat);
   return { beat, plan: [], notes: times.map((t, i) => ({ t, d: d[i] })), end: max + 0.6, first: a.offset % beat };
 }

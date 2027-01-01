@@ -10,7 +10,7 @@ let h = null, q = null, playing = false, shown = 0;
 document.body.classList.toggle('touching', touch);
 const p = pad({ state: (m) => {
   playing = !m.menu; ways = m.ways || 4; document.body.classList.toggle('playing', playing);
-  $('pick').hidden = !m.menu; $('drag').hidden = !touch; if (!playing) $('last').textContent = '';
+  $('pick').hidden = $('pick2').hidden = !m.menu; $('drag').hidden = !touch; if (!playing) $('last').textContent = '';
 } });
 // Start is a tap with the phone pointed at the screen, so it also sets which way is forward.
 p.button(() => {});
@@ -24,6 +24,8 @@ function centre(say) {
 $('centre').onclick = () => centre(true);
 $('prev').onclick = () => send({ t: 'song', d: -1 });
 $('next').onclick = () => send({ t: 'song', d: 1 });
+$('easier').onclick = () => send({ t: 'level', d: -1 });
+$('harder').onclick = () => send({ t: 'level', d: 1 });
 
 function cut(a, speed, age) {
   send({ t: 'swipe', a: Math.round(a * 100) / 100, s: Math.round(speed * 10) / 10, age: Math.round(age * 1000) / 1000 });

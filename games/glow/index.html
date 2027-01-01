@@ -18,10 +18,14 @@ body{background:#05020f}
 #setup{background:linear-gradient(90deg,rgba(5,2,15,.92) 28%,rgba(5,2,15,0) 68%);align-items:safe center;overflow:auto;pointer-events:none}
 #setup .in{pointer-events:auto;max-width:520px;gap:10px}
 #setup h1{font-size:clamp(44px,5.4vw,88px);text-shadow:0 0 24px #ff2fb4,0 0 60px #7a2cff}
-#setup #songs{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:max(150px,calc(100vh - 560px));overflow:auto;padding:3px;flex-wrap:nowrap}
+#setup #songs{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:max(150px,calc(100vh - 620px));overflow:auto;padding:3px;flex-wrap:nowrap}
 #songs b small{display:block;font-weight:500;font-size:12px;opacity:.75}
 #songs button{align-items:center;font-size:15px;padding:8px 12px!important}
-.own{font-weight:700;text-decoration:underline;cursor:pointer}
+.own{font-weight:700;}
+#setup #levels{flex-wrap:nowrap;gap:6px}
+#setup #levels button{flex:1;padding:8px 0;font-weight:700}
+#about{font-weight:700;margin:-4px 0 0}
+.own{text-decoration:underline;cursor:pointer}
 .own input{position:absolute;opacity:0;width:1px;height:1px}
 #credit{font-size:11px;opacity:.6}
 #songs button{display:flex;justify-content:space-between;gap:16px;padding:11px 16px;border-radius:10px;border:2px solid rgba(160,130,255,.45);text-align:left}
@@ -37,10 +41,11 @@ body{background:#05020f}
 <canvas id="c"></canvas><div id="progress" hidden><i></i></div><div id="tags"></div><div id="mute">Click this screen once to hear the music</div>
 <div id="setup"><div class="in"><h1>Glowblade</h1>
 <p>Your phone is a light sword. Arrows fly at you in time with the music: swipe the way each one points as it lands in your ring. Try a few swipes now.</p>
-<p class="how"><span style="color:#19e6ff">↑</span><span style="color:#ffb81f">→</span><span style="color:#ff2fb4">↓</span><span style="color:#7dff3c">←</span><span style="color:#a56bff">↗</span><span style="color:#ff4545">↘</span> Diagonals on Medium and Hard. Grip firmly.</p>
+<p class="how"><span style="color:#19e6ff">↑</span><span style="color:#ffb81f">→</span><span style="color:#ff2fb4">↓</span><span style="color:#7dff3c">←</span><span style="color:#a56bff">↗</span><span style="color:#ff4545">↘</span> Diagonals from level 6 up. Grip firmly.</p>
 <div id="result" hidden><div id="rows"></div></div>
 <div id="songs" class="opts"></div>
-<div id="levels" class="opts" hidden></div>
+<div id="levels" class="opts" role="group" aria-label="Difficulty, 1 to 8"></div>
+<p id="about"></p>
 <label class="own"><input type="file" id="file" accept="audio/*"><span id="own">Play a song of your own</span></label>
 <button class="btn gold" id="go">Start the song</button>
 <p id="credit">Instrument samples: tonejs-instruments, CC BY 3.0. Drums: TR-808 set by Michael Fischer.</p></div></div>
