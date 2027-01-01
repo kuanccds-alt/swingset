@@ -29,7 +29,7 @@
       body.querySelectorAll('input,option').forEach((o, i) => {
         const n = ticks[i];
         if (o.tagName === 'OPTION') o.toggleAttribute('selected', n.selected);
-        else { o.toggleAttribute('checked', n.checked); o.setAttribute('value', n.value); }
+        else if (n.type !== 'file') { o.toggleAttribute('checked', n.checked); o.setAttribute('value', n.value); }   // a file box can't be filled in
       });
       body.querySelectorAll('[hidden]').forEach((n) => n.replaceChildren());
       body.querySelectorAll('script').forEach((n) => n.remove());
@@ -118,7 +118,7 @@
     if (old.nodeType !== 1) { if (old.nodeValue !== next.nodeValue) old.nodeValue = next.nodeValue; return; }
     for (const a of [...old.attributes]) if (!next.hasAttribute(a.name)) old.removeAttribute(a.name);
     for (const a of next.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
-    if (old.tagName === 'INPUT') { old.checked = next.hasAttribute('checked'); old.value = next.getAttribute('value') || ''; }
+    if (old.tagName === 'INPUT' && old.type !== 'file') { old.checked = next.hasAttribute('checked'); old.value = next.getAttribute('value') || ''; }
     if (old.tagName === 'IFRAME') return;
     const want = next.childNodes;
     while (old.childNodes.length > want.length) old.lastChild.remove();
