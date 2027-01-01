@@ -1,9 +1,12 @@
 // Extra big screens. The first screen runs the games. Every other screen shows a copy of it: the page is
 // sent as markup, and each 3D canvas as live video, over a WebRTC link. Games need no code for this.
+// If the two devices can't link directly, the same public relays the phones fall back on carry the copy,
+// with the canvases as a few small pictures a second.
 (function () {
   'use strict';
   const BIG = 250 * 250;                 // canvases at least this large (on screen) go as video, smaller ones as pictures
   const MAX_SCREENS = 6;
+  const PIC_WIDTH = 720, PIC_GAP = 170; // relay pictures: width in pixels and ms between them
 
   // ---------------- the screen that runs the game ----------------
   function source(onCount) {
@@ -12,6 +15,16 @@
     const keyOf = (c) => keys.get(c) || (keys.set(c, nextKey), nextKey++);
     const streams = new WeakMap();
     const streamOf = (c) => { if (!streams.has(c)) streams.set(c, c.captureStream(30)); return streams.get(c); };
+    const players = new WeakMap(), shrink = document.createElement('canvas'); let relayAt = 0;
+    // A 3D canvas can't be read back at any moment, but a video of it can.
+    function pictureOf(canvas) {
+      let v = players.get(canvas);
+      if (!v) { v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = streamOf(canvas); v.play().catch(() => {}); players.set(canvas, v); }
+      if (v.readyState < 2) return null;
+      const w = Math.min(PIC_WIDTH, canvas.width); shrink.width = w; shrink.height = Math.round(w * canvas.height / canvas.width);
+      shrink.getContext('2d').drawImage(v, 0, 0, shrink.width, shrink.height);
+      return shrink.toDataURL('image/jpeg', 0.55);
+    }
 
     function read(doc, video, freshPics) {
       const live = doc.body.querySelectorAll('canvas'), body = doc.body.cloneNode(true), copy = body.querySelectorAll('canvas');
@@ -66,11 +79,19 @@
     }
 
     function tick() {
-      const snap = snapshot();
+      const snap = snapshot(), t = performance.now(), relayed = t - relayAt >= PIC_GAP;
+      if (relayed) relayAt = t;
+      const shots = relayed && [...screens].some((s) => s.relayed) ? [...snap.video].map(([k, c]) => [k, pictureOf(c)]) : [];
       for (const s of screens) {
         if (!s.conn.open) continue;
-        sendVideo(s, snap.video);
-        const dc = s.conn.dataChannel; if ((dc && dc.bufferedAmount > 5e5) || s.conn.bufferSize > 8) continue;   // slow screen: skip ahead
+        if (s.relayed) {
+          if (!relayed) continue;
+          for (const [k, src] of shots) if (src && s.last['pic' + k] !== src) { s.last['pic' + k] = src; s.conn.send({ t: 'pic', k, src }); }
+          if (t - s.whole > 5000) { s.whole = t; s.last = {}; }        // relays may lose a message, so repeat everything now and then
+        } else {
+          sendVideo(s, snap.video);
+          const dc = s.conn.dataChannel; if ((dc && dc.bufferedAmount > 5e5) || s.conn.bufferSize > 8) continue;   // slow screen: skip ahead
+        }
         const msg = { t: 'snap' }; let changed = false;
         for (const name of ['top', 'game']) {
           const part = snap.parts[name], text = part ? part.head + part.body : '';
@@ -98,9 +119,9 @@
       onCount(screens.size);
     }
 
-    return function add(conn, peer) {
+    function add(conn, peer) {
       if (screens.size >= MAX_SCREENS) return conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); });
-      const s = { conn, peer, calls: new Map(), last: {}, heard: performance.now() };
+      const s = { conn, peer, calls: new Map(), last: {}, heard: performance.now(), relayed: !!conn.relayed, whole: 0 };
       conn.on('open', () => { screens.add(s); onCount(screens.size); if (!timer) timer = setInterval(tick, 66); });
       conn.on('data', (m) => {
         s.heard = performance.now();
@@ -108,7 +129,30 @@
       });
       conn.on('close', () => drop(s)); conn.on('error', () => drop(s));
       const watch = setInterval(() => { if (performance.now() - s.heard > 9000) { clearInterval(watch); drop(s); } }, 2000);
-    };
+    }
+
+    // Screens that can only be reached through a relay, dressed up to look like a direct link.
+    let listening = false;
+    function relay(code) {
+      if (listening) return; listening = true;
+      const Net = window.SwingNet, root = Net.prefix + code + '/', links = new Map();
+      Net.clients((c) => c.subscribe(root + 'screen-up')).forEach((c) => c.on('message', (topic, data) => {
+        let msg; try { msg = JSON.parse(data.toString()); } catch (e) { return; }
+        const { i, m } = msg || {}; if (!/^[a-z0-9]{8,24}$/.test(i || '') || !m) return;
+        let link = links.get(i);
+        if (!link) {
+          if (m.t !== 'hi') return;
+          const on = {};
+          link = { relayed: true, open: true, via: c, on: (name, fn) => (on[name] = fn), emit: (name, x) => on[name] && on[name](x),
+            send: (x) => Net.publish(link.via, root + 'screen-down/' + i, x),
+            close: () => { link.open = false; links.delete(i); } };
+          links.set(i, link); add(link); link.emit('open');
+        }
+        if (m.t === 'bye') { link.emit('close'); return link.close(); }
+        link.emit('data', m);
+      }));
+    }
+    return { add, relay };
   }
 
   // ---------------- an extra screen ----------------
@@ -173,7 +217,7 @@
 
     let top = null, game = null, size = [1280, 720], conn = null, peer = null, heard = 0, tried = performance.now(), isFull = false;
     let topState = {}, gameState = {};
-    const videos = new Map(), drawn = new WeakMap();
+    const videos = new Map(), drawn = new WeakMap(), pics = new Map();
     const say = (t) => { note.hidden = !t; note.textContent = t || ''; };
     function fit() {
       const [w, h] = size, k = Math.min(innerWidth / w, innerHeight / h);
@@ -182,7 +226,7 @@
       return k;
     }
     addEventListener('resize', fit);
-    cover.onclick = (e) => { const r = stage.getBoundingClientRect(), k = r.width / size[0]; if (conn && conn.open) conn.send({ t: 'press', x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }); };
+    cover.onclick = (e) => { const r = stage.getBoundingClientRect(), k = r.width / size[0]; tell({ t: 'press', x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }); };
 
     function show(m) {
       heard = performance.now(); say('');
@@ -211,7 +255,9 @@
         const doc = f && f.contentDocument; if (!doc) continue;
         for (const c of doc.querySelectorAll('canvas[data-m]')) {
           const v = videos.get(+c.dataset.m), src = c.dataset.src;
+          const p = pics.get(+c.dataset.m);
           if (v && v.readyState >= 2) c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          else if (p && p.complete && p.naturalWidth) c.getContext('2d').drawImage(p, 0, 0, c.width, c.height);
           else if (src) {
             const mark = src + c.width + 'x' + c.height; if (drawn.get(c) === mark) continue; drawn.set(c, mark);
             const i = new Image(); i.onload = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); }; i.src = src;
@@ -242,18 +288,73 @@
         c.on('data', (m) => { if (m.t === 'full') { isFull = true; say('This room already has as many screens as it can show.'); } else if (m.t === 'snap' && me === peer) show(m); });
       });
     }
+    // The way round when a direct link can't be made.
+    const Net = window.SwingNet, root = Net.prefix + code + '/', id = Net.letters(14, 'abcdefghijklmnopqrstuvwxyz0123456789');
+    let relays = null, via = null;
+    const up = (c, m) => Net.publish(c, root + 'screen-up', { i: id, m });
+    const direct = () => conn && conn.open;
+    function tell(m) { if (direct()) conn.send(m); else if (via) up(via, m); }
+    function take(m) {
+      if (!m) return;
+      if (m.t === 'full') { isFull = true; say('This room already has as many screens as it can show.'); }
+      else if (m.t === 'snap') show(m);
+      else if (m.t === 'pic' && /^data:image\/jpeg;base64,/.test(m.src)) { const i = new Image(); i.onload = () => pics.set(m.k, i); i.src = m.src; heard = performance.now(); }
+    }
+    function useRelays() {
+      if (relays) return;
+      relays = Net.clients((c) => c.subscribe(root + 'screen-down/' + id, (err) => { if (!err && !direct()) up(c, { t: 'hi' }); }));
+      relays.forEach((c) => c.on('message', (topic, data) => {
+        if (direct()) return;
+        let m; try { m = JSON.parse(data.toString()); } catch (e) { return; }
+        via = c; take(m);
+      }));
+    }
+    function dropRelays() {
+      if (!relays) return;
+      if (via) up(via, { t: 'bye' });
+      const old = relays; relays = via = null; pics.clear();
+      setTimeout(() => old.forEach((c) => c.end()), 500);
+    }
+    addEventListener('pagehide', () => tell({ t: 'bye' }));
+
+    function dial() {
+      tried = performance.now();
+      if (peer) peer.destroy();
+      videos.clear(); conn = null;
+      if (!window.Peer || testPeer === 'off') return;
+      const me = (peer = new window.Peer(PEER));
+      me.on('error', () => {});
+      me.on('call', (call) => {
+        const k = +call.metadata.k;
+        call.answer();
+        call.on('stream', (s) => {
+          const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = s;
+          v.play().catch(() => {}); videos.set(k, v);
+          s.getVideoTracks().forEach((track) => track.addEventListener('ended', () => { if (videos.get(k) === v) videos.delete(k); }));
+        });
+        call.on('close', () => videos.delete(k));
+      });
+      me.on('open', () => {
+        const c = me.connect(HOST, { reliable: true, metadata: { screen: 1 } });
+        c.on('open', () => { dropRelays(); conn = c; heard = performance.now(); c.send({ t: 'hi' }); });
+        c.on('data', (m) => { if (me === peer) take(m); });
+      });
+    }
     say(`Looking for room ${code}…`);
     dial();
+    const born = performance.now();
     setInterval(() => {
       const t = performance.now();
-      if (conn && conn.open) {
-        conn.send({ t: 'hi' });
-        // a still menu sends nothing, so only a closed link counts as lost
-        return;
+      // a still menu sends nothing, so only a closed link counts as lost
+      if (direct()) return conn.send({ t: 'hi' });
+      if (t - born > 3500) useRelays();
+      if (via) up(via, { t: 'hi' }); else if (relays) relays.forEach((c) => up(c, { t: 'hi' }));
+      if (isFull) return;
+      if (t - born > 10000 && (!heard || t - heard > 12000)) {
+        via = null;
+        say(`Can't reach room ${code}. Check the code, and reload the first screen if it has been open for a while. Still trying…`);
       }
-      if (isFull || t - tried < 8000) return;
-      say(`Can't reach room ${code}. Check the code and that the first screen is open. Still trying…`);
-      dial();
+      if (t - tried > 20000) dial();      // keep trying for the sharper direct link
     }, 2000);
   }
 

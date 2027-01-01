@@ -113,8 +113,9 @@
   $('mirrorgo').onclick = () => askCode($('in'));
 
   net = window.SwingNet.host({
-    screen: mirror,
+    screen: mirror.add,
     ready(code) {
+      mirror.relay(code);
       const url = new URL(`play.html?r=${code}${window.SwingNet.test}`, location.href).href;
       const q = window.qrcode(0, 'M'); q.addData(url); q.make();
       const img = el('img'); img.src = q.createDataURL(8, 0); img.alt = 'QR code to join room ' + code;

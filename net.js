@@ -149,5 +149,5 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) api.hello(); });
     return api;
   }
-  window.SwingNet = { host, pad, letters, test: q.has('relay') ? '&relay=' + encodeURIComponent(testRelay) + '&peer=' + encodeURIComponent(testPeer || 'off') : '' };
+  window.SwingNet = { host, pad, letters, clients, publish, prefix: PREFIX, test: q.has('relay') ? '&relay=' + encodeURIComponent(testRelay) + '&peer=' + encodeURIComponent(testPeer || 'off') : '' };
 })();
