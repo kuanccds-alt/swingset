@@ -278,28 +278,6 @@
       }
     })();
 
-    function dial() {
-      tried = performance.now();
-      if (peer) peer.destroy();
-      videos.clear(); conn = null;
-      const me = (peer = new window.Peer(window.SwingNet.peerOptions));
-      me.on('error', () => {});
-      me.on('call', (call) => {
-        const k = +call.metadata.k;
-        call.answer();
-        call.on('stream', (s) => {
-          const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = s;
-          v.play().catch(() => {}); videos.set(k, v);
-          s.getVideoTracks().forEach((track) => track.addEventListener('ended', () => { if (videos.get(k) === v) videos.delete(k); }));
-        });
-        call.on('close', () => videos.delete(k));
-      });
-      me.on('open', () => {
-        const c = me.connect(HOST, { reliable: true, metadata: { screen: 1 } });
-        c.on('open', () => { conn = c; heard = performance.now(); c.send({ t: 'hi' }); });
-        c.on('data', (m) => { if (m.t === 'full') { isFull = true; say('This room already has as many screens as it can show.'); } else if (m.t === 'snap' && me === peer) show(m); });
-      });
-    }
     // The way round when a direct link can't be made.
     const Net = window.SwingNet, root = Net.prefix + code + '/', id = Net.letters(14, 'abcdefghijklmnopqrstuvwxyz0123456789');
     let relays = null, via = null;
@@ -348,7 +326,11 @@
       me.on('call', (call) => {
         const k = +call.metadata.k;
         call.answer();
+        // show each frame as soon as it lands: a smoothing buffer would only add delay between two players
+        const prompt = () => call.peerConnection && call.peerConnection.getReceivers().forEach((r) => { try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0; if ('playoutDelayHint' in r) r.playoutDelayHint = 0; } catch (e) {} });
+        setTimeout(prompt, 0);
         call.on('stream', (s) => {
+          prompt();
           const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = s;
           v.play().catch(() => {}); videos.set(k, v);
           s.getVideoTracks().forEach((track) => track.addEventListener('ended', () => { if (videos.get(k) === v) videos.delete(k); }));
