@@ -54,7 +54,7 @@ function handle() {
   for (const e of K.drain()) {
     if (e.type === 'grab') { sound('tick'); buzz(e.p, 25); if (!bot(e.p)) tell(players[e.p]); }
     else if (e.type === 'clack') sound(e.hard ? 'clunk' : 'tick');
-    else if (e.type === 'miss' || e.type === 'slip') { sound('drop'); if (e.type === 'slip') flash('', 'It slipped. Move gently.', 1.6, HEX[e.p]); if (!bot(e.p)) tell(players[e.p]); }
+    else if (e.type === 'miss') { sound('drop'); if (!bot(e.p)) tell(players[e.p]); }
     else if (e.type === 'drop') { sound('land'); if (!bot(e.p)) tell(players[e.p]); }
     else if (e.type === 'turn') { announce(); hud(); tellAll(); }
     else if (e.type === 'win') {

@@ -13,7 +13,7 @@ function draw() {
   $('start').hidden = st.phase === 'play';
   if (st.phase !== 'play') { say(st.phase === 'over' ? st.text : 'Connect 4', 'Hold the phone flat, pointing at the screen, like a TV remote.'); grab.reset(); }
   else if (st.seat == null) say('Watch', 'Two can play at a time.');
-  else if (st.turn) say(st.hold ? 'Got one' : 'Your go', st.hold ? 'Point up, line it up over a slot, let go.' : touch ? 'Drag down to your pile, tap Grab, drag up over a slot.' : 'Point down at your pile and hold GRAB.');
+  else if (st.turn) say(st.hold ? 'Got one' : 'Your go', st.hold ? 'Point up until the arrow shows your column, then let go.' : touch ? 'Drag down to your pile, tap Grab, drag up over a slot.' : 'Point down at your pile and hold GRAB.');
   else say(`You're ${st.colour}`, `${st.other} is playing.`);
 }
 onMessage((m) => {

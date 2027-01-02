@@ -62,17 +62,17 @@ export class Connect {
     } else if (h.held) this.letGo(h);
   }
   yaw(h) { return (h.roll - h.roll0) * Math.PI / 180; }
-  // which slot a counter let go here would drop into, or -1
+  // Which column a counter let go here goes into, or -1. Anywhere lifted over the board counts, a bit short of it too.
   slot(h) {
-    if (h.y < TOP + 0.1 || h.y > TOP + 2 || Math.abs(h.z) > 0.42) return -1;
-    let a = Math.abs(h.held ? this.yaw(h) % Math.PI : 0); a = Math.min(a, Math.PI - a); if (a > 0.6) return -1;      // turned edge-on
-    const c = Math.round(h.x / GAP) + 3; return c >= 0 && c < COLS && Math.abs(h.x - colX(c)) < 0.38 && this.board[c].length < ROWS ? c : -1;
+    if (h.y < 2.2 || h.z > 2.6 || Math.abs(h.x) > colX(COLS - 1) + 0.9) return -1;
+    const c = clamp(Math.round(h.x / GAP) + 3, 0, COLS - 1);
+    return this.board[c].length < ROWS ? c : -1;
   }
   letGo(h) {
     const d = h.held, c = this.slot(h); h.held = null;
     if (c >= 0) {
       d.state = 'falling'; const at = d.body.translation();
-      this.falling = { d, c, r: this.board[c].length, y: at.y, x: at.x, vy: 0, bounces: 0 };
+      this.falling = { d, c, r: this.board[c].length, from: { ...at }, glide: 0, y: TOP + 0.7, x: colX(c), vy: 0, bounces: 0 };
       return this.emit('drop', { p: h.p, c });
     }
     d.state = 'loose'; d.body.setBodyType(this.R.RigidBodyType.Dynamic, true); d.body.collider(0).setEnabled(true);
@@ -90,13 +90,17 @@ export class Connect {
       if (h.held) {
         const d = h.held, hang = h.y - 0.3;      // pinched by its top edge, it hangs upright
         d.body.setNextKinematicTranslation({ x: h.x, y: Math.max(R + 0.02, hang), z: h.z }); d.body.setNextKinematicRotation(qmul(qy(this.yaw(h)), UPRIGHT));
-        if (h.speed > 70) { h.held = null; d.state = 'loose'; d.body.setBodyType(this.R.RigidBodyType.Dynamic, true); d.body.collider(0).setEnabled(true); d.body.setLinvel({ x: h.vx * 0.3, y: h.vy * 0.3, z: h.vz * 0.3 }, true); this.emit('slip', { p: h.p }); }
       }
     }
   }
   fall(dt) {
     const f = this.falling; if (!f) return;
-    f.vy -= G * 0.45 * dt; f.y += f.vy * dt; f.x += (colX(f.c) - f.x) * Math.min(1, dt * 20);
+    if (f.glide < 1) {                                      // first up and over to the mouth of the slot
+      f.glide = Math.min(1, f.glide + dt / 0.18); const k = f.glide, a = f.from;
+      f.d.body.setNextKinematicTranslation({ x: lerp(a.x, f.x, k), y: lerp(a.y, f.y, Math.sqrt(k)), z: lerp(a.z, 0, k * k) }); f.d.body.setNextKinematicRotation(UPRIGHT);
+      return;
+    }
+    f.vy -= G * 0.45 * dt; f.y += f.vy * dt;
     const floor = rowY(f.r);
     if (f.y <= floor) { f.y = floor; if (-f.vy > 4 && f.bounces < 3) { f.vy = -f.vy * 0.24; f.bounces++; this.emit('clack', { hard: f.bounces === 1 }); } else return this.land(f); }
     f.d.body.setNextKinematicTranslation({ x: f.x, y: f.y, z: 0 }); f.d.body.setNextKinematicRotation(UPRIGHT);
