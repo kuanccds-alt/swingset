@@ -40,7 +40,7 @@ export class River {
     const a = this.anglers.get(s); if (!a || a.state !== 'drift') return; const f = this.fish.find((q) => q.by === s);
     if (!f) return;
     if (f.state !== 'bite') { if (f.state !== 'approach') { this.scare(f, a.fly.x, a.fly.d); this.emit('early', a); } return; }
-    f.state = 'fight'; a.state = 'fight'; a.fish = f; a.tension = 0.45; a.over = a.slack = 0; a.reel = 0; a.len = Math.hypot(f.x - a.x, f.d); a.age = 0; a.cue = '';
+    f.state = 'fight'; a.state = 'fight'; a.fish = f; a.tension = 0.45; a.over = a.slack = 0; a.moves = f.old ? 4 : f.lb > 4.5 ? 3 : 2; /* runs and jumps left in it */ a.reel = 0; a.len = Math.hypot(f.x - a.x, f.d); a.age = 0; a.cue = '';
     this.emit('hooked', a, f); this.act(a, 'rest', 2.2);
   }
   stone(s) {
@@ -108,18 +108,19 @@ export class River {
   }
   next_act(a) {
     const f = a.fish, tired = f.stamina < 0.3;
-    if (a.act !== 'rest') return this.act(a, 'rest', 1.8 + this.r() * 1.6 + (tired ? 1.5 : 0));
-    if (!tired && a.len > 6 && this.r() < 0.24) return this.act(a, 'jump', 1.5);
-    this.act(a, 'run', 1.2 + this.r() * (0.6 + f.stamina * 1.6));
+    if (a.act !== 'rest') return this.act(a, 'rest', 3.5 + this.r() * 1.5);
+    if (tired || a.moves-- <= 0) return this.act(a, 'rest', 5);          // spent: just wind it in
+    if (a.len > 6 && this.r() < 0.24) return this.act(a, 'jump', 1.2);
+    this.act(a, 'run', 1 + this.r() * (0.4 + f.stamina * 0.8));
   }
   fight(a, dt) {
     const f = a.fish, k = f.kind.pull, reel = clamp(a.reel, 0, 3); a.age += dt; a.actAge += dt; a.actT -= dt;
     const grace = a.actAge < 0.6, strength = 0.45 + 0.55 * f.stamina, against = a.side * a.dir < -14;
-    let want, move = -reel * (2.3 - k) * (1 + a.len / 30), cue = 'reel';
+    let want, move = -reel * (2.3 - k) * (1 + a.len / 24) * 1.05, cue = 'reel';
     if (a.act === 'run') {
       cue = a.dir > 0 ? 'left' : 'right';
       want = 0.42 + 0.22 * k * strength + reel * 0.36 - (against ? 0.14 : -0.06) + (a.rod > 65 ? 0.14 : 0);
-      move = move * 0.12 + k * 3.2 * strength * (against ? 0.3 : 1);                // it takes line
+      move = move * 0.12 + k * 2.2 * strength * (against ? 0.25 : 1);                // it takes line
       a.ok = against && reel < 0.35; f.x = clamp(f.x + a.dir * dt * (against ? 0.8 : 2.4), -this.w / 2, this.w / 2);
       if (against) f.stamina = Math.max(0, f.stamina - dt * 0.11 / k);
     } else if (a.act === 'jump') {

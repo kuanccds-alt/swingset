@@ -58,11 +58,12 @@
       const g = window.GAMES.find((x) => x.id === m.id); if (!g) return;
       leaveFull(); api = null; now = { n: m.n, slot: m.slot }; show('game');
       $('frame').src = `games/${g.id}/${g.pad}?r=HUB&h=hub&p=${m.slot + 1}&n=${m.n}`;
+      const T = window.Tutorial; if (T) { $('how').hidden = !T.has(g.id); $('how').onclick = () => T.show(g.id, g.name); T.open(g.id, g.name); }
     } else if ('g' in m && now && m.n === now.n && api) api(m.g);
   }
   function leaveFull() { try { if (document.fullscreenElement) document.exitFullscreen(); screen.orientation.unlock(); } catch (e) {} }
   function lobby() {
-    leaveFull(); now = api = null; $('frame').src = 'about:blank'; show('lob');
+    leaveFull(); now = api = null; $('frame').src = 'about:blank'; show('lob'); if (window.Tutorial) window.Tutorial.hide();
     $('head').textContent = 'Pick a game'; $('list').hidden = false;
   }
   $('list').append(...window.GAMES.map((g) => {

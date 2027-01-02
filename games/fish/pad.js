@@ -13,30 +13,30 @@ function draw() {
   const menu = !st || st.phase !== 'play', fighting = at() === 'fight'; $('main').hidden = fighting; $('fight').hidden = !fighting; $('stone').hidden = menu || !st.stones; $('stone').textContent = `Throw a stone at a rival (${st ? st.stones : 0})`;
   $('aims').hidden = menu || fighting || biting || holding || at() === 'drift'; if (menu || fighting || biting || holding) $('card').hidden = true;
   if (menu) { say(st ? st.title : 'Fly fishing', 'Your phone is the fishing rod. Hold it upright.'); guide('cast'); $('main').textContent = st && st.phase === 'over' ? 'Fish again' : 'Start'; return; }
-  if (fighting) return;
+  document.body.classList.toggle('fighting', fighting);
+  if (fighting) { guide(''); return; }
   if (biting) { say('Tap now!', 'A fish has your fly.'); guide('tap'); $('main').textContent = 'TAP!'; return; }
   if (touch) { say(at() === 'drift' ? 'Wait...' : 'Cast', 'Swipe up to cast, faster is further.'); guide(at() === 'drift' ? 'wait' : ''); $('main').textContent = 'Swipe up'; return; }
   if (holding) { if (step === 3) { say('Flick forward!', 'Fast, like throwing something far.'); guide('flick', 3); } else { say('Swing back', 'Tip the phone back over your shoulder.'); guide('back', 2); } $('main').textContent = 'Keep holding'; return; }
   if (at() === 'drift') { say(...(calm === 2 ? ['Keep still...', 'A fish is looking at your fly. Do not move.'] : ['Wait...', 'Twitch the rod gently to catch an eye. Tip it to move the fly.'])); guide('wait'); $('main').textContent = 'Hold to cast again'; return; }
   say('Cast your line', 'Hold the button, swing back, flick forward.'); guide('cast', 1); $('main').textContent = 'Hold here';
 }
-// cue: what the fish is doing, and so what you should do
-const WORDS = { reel: ['REEL!', 'Wind the handle in circles with your thumb', 'reel'], left: ['STOP. LEAN LEFT', 'It is running. Let go of the handle and tip left', 'left'], right: ['STOP. LEAN RIGHT', 'It is running. Let go of the handle and tip right', 'right'], bow: ['BOW!', 'It is jumping. Point the rod at the screen', 'flick'] };
+// The big screen says what to do in a fight. The phone only buzzes and colours the reel, so eyes stay up.
 function cueUp() {
-  const [w, how, pic] = WORDS[fight.cue]; say(w, how); guide(pic); $('card').hidden = true; $('fight').dataset.cue = fight.cue;
+  $('card').hidden = true; $('fight').dataset.cue = fight.cue;
   buzz(fight.cue === 'bow' ? [60, 30, 60, 30, 60] : fight.cue === 'reel' ? [40] : [220], fight.cue === 'reel' ? '#5fe08a' : fight.cue === 'bow' ? '#ffc21a' : '#ff5a36'); sound(fight.cue === 'bow' ? 'bite' : 'tick');
 }
 onMessage((m) => {
   if (m.t === 'state') { const was = at(); st = m; biting = false; calm = 0; if (at() === 'fight') holding = false; if (at() === 'fight' && was !== 'fight') { reel = 0; wound = 0.25; buzz([80, 40, 80], '#ffc21a'); } if (at() !== 'fight') { fight = null; ang = null; arrow = 0; } draw(); }
   if (m.t === 'cue') { fight = { cue: m.cue }; cueUp(); }
-  if (m.t === 'fight') { $('left').textContent = `${m.m} m to go`; $('needle').style.left = `${Math.min(100, m.T * 100)}%`; $('fight').classList.toggle('yes', !!m.ok); $('fight').classList.toggle('hot', m.T > 0.85); $('fight').classList.toggle('loose', m.T < 0.2); if (m.T > 0.85) buzz(30, '#ff5a36'); }
+  if (m.t === 'fight') { const C = 2 * Math.PI * 106, T = Math.min(1, m.T); $('ten').style.strokeDashoffset = C * (1 - T); $('ten').style.stroke = T > 0.85 ? '#ff5a36' : T < 0.2 ? '#4a90c8' : '#5fe08a'; $('fight').classList.toggle('yes', !!m.ok); $('fight').classList.toggle('hot', m.T > 0.85); $('fight').classList.toggle('loose', m.T < 0.2); if (m.T > 0.85) buzz(30, '#ff5a36'); }
   if (m.t === 'look') { calm = 2; draw(); buzz(20, '#ffc21a'); }
   if (m.t === 'nibble') { buzz(25, '#ffc21a'); sound('tick'); say('A nibble...', 'Not yet. Keep still.'); }
   if (m.t === 'spooked') { calm = 0; draw(); say('It swam off', 'You moved. Hold still when a fish is close.'); buzz([40, 60, 40], '#ff7a5c'); }
   if (m.t === 'early') { calm = 0; draw(); say('Too early', 'Wait for the big buzz before you strike.'); buzz([40, 60, 40], '#ff7a5c'); }
   if (m.t === 'bite') { biting = true; holding = false; draw(); buzz([90, 40, 90, 40, 90], '#ffc21a'); sound('bite'); }
   if (m.t === 'missed') { biting = false; calm = 0; draw(); say('Missed', 'Tap or lift the rod as soon as it buzzes.'); }
-  if (m.t === 'lost') { buzz(300, '#ff5a36'); sound('snap'); setTimeout(() => say(m.why === 'snap' ? 'Line snapped' : 'It got away', m.why === 'snap' ? 'Stop winding when it runs, and keep the needle in the green.' : 'The line went loose. Keep winding while it rests.'), 60); }
+  if (m.t === 'lost') { buzz(300, '#ff5a36'); sound('snap'); setTimeout(() => say(m.why === 'snap' ? 'Line snapped' : 'It got away', m.why === 'snap' ? 'Stop winding when it runs, and keep the ring green.' : 'The line went loose. Keep winding while it rests.'), 60); }
   if (m.t === 'caught') { buzz([60, 40, 60, 40, 200], '#5fe08a'); sound('good'); setTimeout(() => say(m.name, `${m.lb} lb. You earned a stone.`), 60); }
   if (m.t === 'stoned') { buzz([40, 40, 200], '#ff5a36'); say('Splash!', `${m.by} threw a stone at you.`); }
   if (m.t === 'nostone') say('Hold on', 'No rival has a fly in the water yet.');
