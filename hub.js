@@ -26,7 +26,7 @@
     $('lanes').replaceChildren(...[0, 1, 2, 3].map((i) => {
       const s = net && net.seats[i], on = !!(s && s.on), row = el('div', 'lane' + (on ? ' on' : ''));
       row.style.setProperty('--c', COL[i]);
-      const slow = on && s.rtt > 150 ? ` · slow link, ${Math.round(s.rtt)} ms` : '';
+      const slow = (on && s.motion === false ? ' · motion off' : '') + (on && s.rtt > 150 ? ` · slow link, ${Math.round(s.rtt)} ms` : '');
       row.append(el('span', 'num', i + 1), el('b', '', s ? s.name + (on ? slow : ' (away)') : 'Open lane'));
       if (wins[i]) row.append(el('span', 'wins', wins[i] + (wins[i] === 1 ? ' win' : ' wins')));
       row.append(el('span', 'dot')); return row;
@@ -127,7 +127,12 @@
   });
   setTimeout(() => { if ($('code').textContent[0] === '·') $('qr').textContent = 'No connection. Check the internet, then reload.'; }, 14000);
 
-  setInterval(() => { if (!run) draw(); }, 3000);   // keep the link speeds fresh
+  setInterval(() => {                                  // keep the link speeds fresh
+    if (run) return;
+    draw();
+    const far = mirror.far();
+    if (far) $('screens').textContent = `Far screen: ${far.relayed ? 'through a relay' : 'direct'}, ${Math.round(far.rtt)} ms.`;
+  }, 3000);
 
   // Browsers only allow sound after a click on this screen.
   const heard = () => { $('snd').hidden = true; };

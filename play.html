@@ -26,6 +26,10 @@ input[type=text]{font:700 24px Barlow,sans-serif;width:100%;padding:13px;border:
 #list .num{font-size:38px;flex:none}
 #list span:last-child{font-weight:500;font-size:14px;margin-left:auto;text-align:right;line-height:1.2}
 #net{font-size:14px;margin-top:auto}
+#ask{z-index:6;background:var(--track);justify-content:center}
+#ask h1{font-size:19vw}
+#skip{text-decoration:underline;padding:10px}
+#fix{color:var(--gold)}
 #game{position:fixed;inset:0;display:flex;flex-direction:column;background:#111}
 #bar{flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(38px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;background:var(--track);font-weight:700;font-size:14px}
 #bar button{padding:8px 0;text-decoration:underline;font-size:14px}
@@ -47,8 +51,14 @@ input[type=text]{font:700 24px Barlow,sans-serif;width:100%;padding:13px;border:
   <div id="list"></div>
   <p id="net" role="status">Connecting…</p>
 </section>
+<section class="page" id="ask" role="dialog" aria-label="Turn on motion" hidden>
+  <h1>Motion</h1>
+  <p id="why" role="status"></p>
+  <button class="big" id="enable">Turn on motion</button>
+  <button id="skip">Not now, use swipes</button>
+</section>
 <section id="game" hidden>
-  <div id="bar"><span id="bname"></span><span id="bnet"></span><button id="how" hidden>How to play</button><button id="menu">All games</button></div>
+  <div id="bar"><span id="bname"></span><span id="bnet"></span><button id="fix" hidden>Turn on motion</button><button id="how" hidden>How to play</button><button id="menu">All games</button></div>
   <iframe id="frame" title="Controller" allow="fullscreen; autoplay; accelerometer; gyroscope; vibrate"></iframe>
 </section>
 <script src="vendor/peerjs.min.js"></script>

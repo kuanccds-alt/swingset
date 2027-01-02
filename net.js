@@ -47,7 +47,7 @@
       if (!p || p.id !== id) p = seats[i] = { id, seat: i, on: false, r: null, u: null, relay: null, seen: 0, name: '', lefty: false };
       const fresh = !p.on || m.fresh;
       if (fresh) p.last = 0;
-      p.on = true; p.seen = now(); p.name = cleanName(m.name) || 'Player ' + (i + 1); p.lefty = !!m.lefty;
+      p.on = true; p.seen = now(); p.motion = m.motion; p.name = cleanName(m.name) || 'Player ' + (i + 1); p.lefty = !!m.lefty;
       return { p, fresh };
     }
     const direct = (p) => p.r && p.r.open;
@@ -80,6 +80,7 @@
         const t = now() - m.at; if (t >= 0 && t < 10000) p.rtt = typical(p.trips || (p.trips = []), t);
         return;
       }
+      if (m.t === 'motion') { p.motion = !!m.on; return; }
       if (m.s) { if (m.s < p.last) return; p.last = m.s; }    // quick-channel readings can overtake each other
       data(p.seat, m);
     }
